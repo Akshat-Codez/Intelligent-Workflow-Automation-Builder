@@ -42,10 +42,10 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
   const currentWeek = workDates.slice(5);
   const belowTarget = currentWeek.filter(date => teams.some(team => availability(team, date, requests) < scenarios[team].minimum));
   const metrics = [
-    { name: "Available today", value: today, unit: "/ 48", detail: difference === 0 ? "Steady since yesterday" : `${Math.abs(difference)} ${difference > 0 ? "more" : "fewer"} than yesterday`, icon: Users, tone: "green", change: difference > 0 ? ArrowUpRight : difference < 0 ? ArrowDownRight : null },
-    { name: "Out of office", value: 48 - today, unit: "", detail: "Across 3 teams today", icon: CalendarDays, tone: "blue", change: null },
-    { name: "Pending approvals", value: pending.length, unit: "", detail: pending.length ? "Awaiting your review" : "Inbox is up to date", icon: Clock3, tone: "amber", change: null },
-    { name: "Coverage risk", value: belowTarget.length, unit: belowTarget.length === 1 ? "day" : "days", detail: "Below staffing target this week", icon: Activity, tone: "rose", change: null },
+    { name: "Available today", value: today, unit: "/ 48", badge: `${Math.round((today / 48) * 100)}%`, detail: difference === 0 ? "Steady since yesterday" : `${Math.abs(difference)} ${difference > 0 ? "more" : "fewer"} than yesterday`, icon: Users, tone: "green", change: difference > 0 ? ArrowUpRight : difference < 0 ? ArrowDownRight : null },
+    { name: "Out of office", value: 48 - today, unit: "", badge: "3 teams", detail: "Across 3 teams today", icon: CalendarDays, tone: "blue", change: null },
+    { name: "Pending approvals", value: pending.length, unit: "", badge: pending.length ? "In queue" : "Clear", detail: pending.length ? "Awaiting your review" : "Inbox is up to date", icon: Clock3, tone: "amber", change: null },
+    { name: "Coverage risk", value: belowTarget.length, unit: belowTarget.length === 1 ? "day" : "days", badge: belowTarget.length ? "Below min" : "Healthy", detail: "Below staffing target this week", icon: Activity, tone: "rose", change: null },
   ];
   const coverageTeam = teams.find(team => currentWeek.some(date => availability(team, date, requests) < scenarios[team].minimum));
   const coverageDay = currentWeek.find(date => coverageTeam && availability(coverageTeam, date, requests) < scenarios[coverageTeam].minimum);
@@ -53,11 +53,11 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
     request.team === team && request.status === "Pending" && request.start <= date && request.end >= date) &&
     availability(team, date, requests) - requests.filter(request => request.team === team && request.status === "Pending" && request.start <= date && request.end >= date).length < scenarios[team].minimum));
   return <>
-    <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, detail, icon: Icon, tone, change: Change }, index) =>
-      <motion.article className={`card metric metric-${tone}`} key={name} initial={{ opacity: 0, y: 12, rotate: (index - 1.5) * 1.4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.28, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}><div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={19} strokeWidth={1.8} /></span><span>{name}</span></div>
-        <div className="metric-value">{value} {unit && <span>{unit}</span>}</div>
+    <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, badge, detail, icon: Icon, tone, change: Change }, index) =>
+      <motion.article className="card metric" key={name} initial={{ opacity: 0, y: 12, rotate: (index - 1.5) * 1.4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.28, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}>
+        <div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={17} strokeWidth={1.8} /></span><span>{name}</span><span className={`metric-pill ${tone}`}>{badge}</span></div>
+        <div className="metric-value">{value}{unit && <span>{unit}</span>}</div>
         <div className={`metric-caption ${Change ? difference > 0 ? "positive" : "negative" : ""}`}>{Change && <Change size={14} />}{detail}</div>
-        {name === "Available today" && <div className="metric-bar" aria-hidden="true"><motion.span className="metric-bar-fill" style={{ width: `${Math.round(today / 48 * 100)}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.45, delay: 0.15, ease: [0.22, 1, 0.36, 1] }} /></div>}
       </motion.article>)}</section>
     <div className="dashboard-grid">
       <CapacityChart requests={requests} />
@@ -69,7 +69,7 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
             const { headcount, minimum } = scenarios[team];
             const state = count < minimum ? "low" : count === minimum ? "near" : "";
             return <div className="team-bar-row" key={team}>
-              <div className="team-bar-meta"><strong>{team}</strong><span>{state === "low" ? "Below target · " : state === "near" ? "At target · " : ""}{count}/{headcount}</span></div>
+              <div className="team-bar-meta"><strong>{team}</strong><span className="team-bar-meta-right">{state && <span className={`team-bar-badge ${state}`}>{state === "low" ? "Below target" : "At target"}</span>}<span>{count}/{headcount}</span></span></div>
               <div className="team-bar-track"><motion.span className={`team-bar-fill ${state}`} style={{ width: `${Math.round(count / headcount * 100)}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.4, delay: 0.12, ease: [0.22, 1, 0.36, 1] }} /></div>
             </div>;
           })}
@@ -99,18 +99,21 @@ function CapacityChart({ requests }: { requests: LeaveRequest[] }) {
   });
   return <section className="card chart-card">
     <div className="section-head chart-head"><div><h2>Workforce availability</h2><p>Available headcount across the workweek.</p></div>
-      <div className="select-shell"><select aria-label="Filter workforce chart by team" value={team} onChange={event => setTeam(event.target.value as Team | "All teams")}><option>All teams</option>{teams.map(option => <option key={option}>{option}</option>)}</select><ChevronDown size={14} /></div>
+      <div className="chart-controls">
+        <div className="select-shell"><select aria-label="Filter workforce chart by team" value={team} onChange={event => setTeam(event.target.value as Team | "All teams")}><option>All teams</option>{teams.map(option => <option key={option}>{option}</option>)}</select><ChevronDown size={14} /></div>
+        <div className="segmented" aria-label="Chart week">{["Last week", "This week"].map(option => <button key={option} aria-pressed={period === option} onClick={() => setPeriod(option)}>{option}</button>)}</div>
+      </div>
     </div>
-    <div className="chart-toolbar"><div className="chart-legend"><span><i className="legend-solid" /> Available</span><span><i className="legend-dash" /> Staffing target</span></div><div className="segmented" aria-label="Chart week">{["Last week", "This week"].map(option => <button key={option} aria-pressed={period === option} onClick={() => setPeriod(option)}>{option}</button>)}</div></div>
+    <div className="chart-toolbar"><div className="chart-legend"><span><i className="legend-solid" /> Available</span><span><i className="legend-dash" /> Staffing target</span></div></div>
     <div className="chart" role="img" aria-label={`${team} availability, ${period.toLowerCase()}: ${data.map(day => day.name + " " + day.rate + "%").join(", ")}. Staffing target ${Math.round(target / total * 100)}%.`}>
-      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 540, height: 205 }}>
-        <ComposedChart data={data} margin={{ top: 11, left: 0, right: 14, bottom: 2 }}>
-          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.36} /><stop offset="55%" stopColor="var(--chart-alt)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
+      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 540, height: 215 }}>
+        <ComposedChart data={data} margin={{ top: 12, left: 0, right: 14, bottom: 2 }}>
+          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.32} /><stop offset="60%" stopColor="var(--chart-alt)" stopOpacity={0.12} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
-          <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={45} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
+          <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted-foreground)", fontSize: 11.5, fontWeight: 600 }} padding={{ left: 10, right: 10 }} />
+          <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={46} tick={{ fill: "var(--muted-foreground)", fontSize: 11.5, fontWeight: 600 }} />
           <Tooltip cursor={{ stroke: "var(--chart)", strokeDasharray: "3 4" }} content={({ active, payload, label }) => active && payload?.length ? <div className="chart-tip"><strong>{label}</strong><div>{payload[0].payload.available} of {total} available ({payload[0].value}%)</div></div> : null} />
-          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.6} fill="url(#availability-fill)" dot={{ fill: "var(--surface-elevated)", stroke: "var(--chart)", strokeWidth: 2, r: 3.4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.5} fill="url(#availability-fill)" dot={{ fill: "var(--surface-card)", stroke: "var(--chart)", strokeWidth: 2.2, r: 4 }} activeDot={{ r: 6, fill: "var(--chart)", stroke: "var(--surface-card)", strokeWidth: 2 }} isAnimationActive={false} />
           <ReferenceLine y={target / total * 100} stroke="var(--target)" strokeDasharray="5 5" strokeWidth={1.5} />
         </ComposedChart>
       </ResponsiveContainer>
