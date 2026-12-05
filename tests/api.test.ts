@@ -17,7 +17,10 @@ import {
   POST as submissionsPost,
 } from "../app/api/submissions/route";
 import { GET as workflowGet } from "../app/api/workflows/[id]/route";
-import { POST as workflowsPost } from "../app/api/workflows/route";
+import {
+  GET as workflowsGet,
+  POST as workflowsPost,
+} from "../app/api/workflows/route";
 
 const WORKFLOW_ID = "11111111-1111-4111-8111-111111111111";
 const SUBMISSION_ID = "22222222-2222-4222-8222-222222222222";
@@ -489,5 +492,134 @@ describe("API routes", () => {
       { stepId: "final-msg", type: "message" },
     ]);
     expect(mockGetSupabaseServerClient).not.toHaveBeenCalled();
+  });
+
+  it("GET /api/workflows lists workflows and hides internal DB errors", async () => {
+    mockGetSupabaseServerClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          order: vi.fn().mockResolvedValue({
+            data: [{ id: WORKFLOW_ID, definition: twoStageWorkflow }],
+            error: null,
+          }),
+        })),
+      })),
+    });
+
+    const okRes = await workflowsGet();
+    expect(okRes.status).toBe(200);
+    const list = await readJson<unknown[]>(okRes);
+    expect(list).toHaveLength(1);
+
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mockGetSupabaseServerClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          order: vi.fn().mockResolvedValue({
+            data: null,
+            error: { message: "internal db failure" },
+          }),
+        })),
+      })),
+    });
+
+    const errRes = await workflowsGet();
+    expect(errRes.status).toBe(500);
+    expect(await readJson(errRes)).toEqual({ error: "Internal server error" });
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("POST /api/submissions persists submittedBy and GET /api/submissions filters by submitted_by", async () => {
+    let insertedSubmission: Record<string, unknown> | null = null;
+
+    mockGetSupabaseServerClient.mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === "workflows") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: { id: WORKFLOW_ID, definition: twoStageWorkflow },
+                  error: null,
+                }),
+              })),
+            })),
+          };
+        }
+        if (table === "submissions") {
+          return {
+            insert: vi.fn((payload: Record<string, unknown>) => {
+              insertedSubmission = payload;
+              return {
+                select: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: SUBMISSION_ID, ...payload },
+                    error: null,
+                  }),
+                })),
+              };
+            }),
+          };
+        }
+        if (table === "audit_logs") {
+          return {
+            insert: vi.fn().mockResolvedValue({ error: null }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+    });
+
+    const postRes = await submissionsPost(
+      makeJsonRequest("http://localhost/api/submissions", "POST", {
+        workflowId: WORKFLOW_ID,
+        data: { amount: 500, reason: "Hardware" },
+        submittedBy: "alex@northstar.test",
+      })
+    );
+    expect(postRes.status).toBe(201);
+    expect(insertedSubmission).toMatchObject({
+      submitted_by: "alex@northstar.test",
+    });
+
+    const badSubmittedByRes = await submissionsGet(
+      new Request("http://localhost/api/submissions?submitted_by=%20%20")
+    );
+    expect(badSubmittedByRes.status).toBe(400);
+
+    const eqCalls: Array<[string, unknown]> = [];
+    const queryChain = {
+      eq: vi.fn((col: string, val: unknown) => {
+        eqCalls.push([col, val]);
+        return queryChain;
+      }),
+      then: (resolve: (val: unknown) => void) =>
+        Promise.resolve({
+          data: [{ id: SUBMISSION_ID, submitted_by: "alex@northstar.test" }],
+          error: null,
+        }).then(resolve),
+    };
+
+    mockGetSupabaseServerClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          order: vi.fn(() => queryChain),
+        })),
+      })),
+    });
+
+    const getRes = await submissionsGet(
+      new Request(
+        "http://localhost/api/submissions?status=pending&submitted_by=alex@northstar.test"
+      )
+    );
+    expect(getRes.status).toBe(200);
+    expect(eqCalls).toEqual([
+      ["status", "pending"],
+      ["submitted_by", "alex@northstar.test"],
+    ]);
   });
 });

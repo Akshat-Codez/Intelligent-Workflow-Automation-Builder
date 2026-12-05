@@ -11,8 +11,12 @@ create table if not exists submissions (
   current_step text,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   has_rejection boolean not null default false,
+  submitted_by text,
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_submissions_submitted_by
+  on submissions (submitted_by);
 
 create table if not exists audit_logs (
   id uuid primary key default gen_random_uuid(),
