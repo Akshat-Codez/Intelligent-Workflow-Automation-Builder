@@ -1,0 +1,91 @@
+name: LeaveOS
+philosophy: "Staffing decisions laid out like a well-kept ledger. Warm paper, pine ink, and explicit shortfall labels."
+brand_domain: "Personal time off and team staffing coverage"
+brand_type: ui-rich
+primary_mode: light
+mono_for_code: true
+mono_for_metrics: false
+
+primitives:
+  colors:
+    paper: { light: "#F6F5F0", raised: "#FDFCF9", ink: "#172B24", muted: "#54645B", rule: "#E0E2D9" }
+    forest: { light: "#E7F0E8", raised: "#212C25", canvas: "#161D19", muted: "#B0C0B5", rule: "#37473E" }
+    pine: { action: "#173F32", action_dark: "#287957", fill: "#398369", fill_dark: "#77C69C" }
+    amber: { ink: "#805611", fill: "#9B5B19", surface: "#FAF0D9", ink_dark: "#F5CE85", fill_dark: "#E2AE65", surface_dark: "#4F4127" }
+  spacing: [4, 8, 10, 12, 16, 24, 32]
+  radii: [4, 6, 7, 8]
+
+tokens:
+  colors:
+    light:
+      background: "{paper.light}"
+      surface1: "{paper.raised}"
+      text1: "{paper.ink}"
+      text2: "{paper.muted}"
+      border: "{paper.rule}"
+      accent: "{pine.action}"
+      meter: "{pine.fill}"
+      gap_fill: "{amber.fill}"
+      gap_ink: "{amber.ink}"
+      gap_surface: "{amber.surface}"
+    dark:
+      background: "{forest.canvas}"
+      surface1: "{forest.raised}"
+      text1: "{forest.light}"
+      text2: "{forest.muted}"
+      border: "{forest.rule}"
+      accent: "{pine.action_dark}"
+      meter: "{pine.fill_dark}"
+      gap_fill: "{amber.fill_dark}"
+      gap_ink: "{amber.ink_dark}"
+      gap_surface: "{amber.surface_dark}"
+  spacing: { xs: 4, sm: 8, date: 10, md: 12, lg: 16, xl: 24, page: 32 }
+  radii: { meter: 4, button: 6, panel: 7, input: 8 }
+  typography:
+    display: { family: Manrope, size: "36px", weight: 600, line_height: 1.12 }
+    body: { family: Manrope, size: "14px", weight: 500, line_height: 1.5 }
+    label: { family: Manrope, size: "12px", weight: 600, line_height: 1.5 }
+  elevation: { strategy: "Hairline borders for inline panels, shadows reserved for floating UI." }
+  motion: { duration_fast: "160ms", duration_normal: "200ms", easing: "cubic-bezier(.22,1,.36,1)", reduced_motion: "No decorative movement." }
+  hero_stage:
+    preset: flat-blank
+    observed_style:
+      description: "The existing workspace opens with a title and an interactive staffing view on an untextured canvas."
+      where_used: ["Business workspace overview", "Team calendar"]
+    background: { medium: absent, color_mode: brand-tinted-neutral, intensity: subtle, motion: static }
+    hero: { subject: none }
+    relation: { type: flat, bleed: 0 }
+  iconography:
+    observed_style:
+      description: "Light, rounded outline icons. Date and action labels remain visible."
+      stroke_weight: regular
+      corner_treatment: soft
+      fill_style: outline
+      form_language: geometric
+      visual_density: minimal
+    fallback_kit:
+      name: Lucide
+      weight: regular
+      match_score: high
+      match_reasoning: "LeaveOS already imports Lucide. Reuse its rounded, low-density outline glyphs to preserve consistency."
+
+components:
+  calendar_ledger:
+    source: derived
+    anatomy: "Week chooser, gap summary, team and minimum row headers, dated headcount meters, and explicit shortage labels."
+    behaviors: "Select a week. Mark the snapshot day. Recompute from approved leave."
+    states: ["Coverage above target", "Coverage at target", "Coverage below target"]
+  segmented_filter:
+    source: observed
+    anatomy: "Astryx radio group with short, sentence-case choices."
+    behaviors: "Arrow keys select adjacent options. The selected choice remains identifiable without animation."
+    states: ["Selected", "Unselected", "Focus visible", "Disabled when unavailable"]
+  request_table:
+    source: observed
+    anatomy: "Employee, leave type, dates, status, and row action."
+    behaviors: "Keep semantic rows. On small screens, combine type and dates under the employee."
+    states: ["Rows available", "No matching requests with clear-filters action"]
+  setup_action:
+    source: observed
+    anatomy: "One primary action paired with Back after the first step."
+    behaviors: "Disable Continue until a choice is made. Show an inline field error for a missing name."

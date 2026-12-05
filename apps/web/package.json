@@ -10,6 +10,9 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.19",
+    "@astryxdesign/theme-neutral": "0.7.19",
+    "@stylexjs/stylex": "0.19.2",
     "@tailwindcss/postcss": "^4.3.5",
     "lucide-react": "^1.87.0",
     "motion": "^15.0.1",
@@ -20,6 +23,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.19",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

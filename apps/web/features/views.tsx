@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CalendarDays, ChevronDown, RotateCcw, Search, TriangleAlert } from "lucide-react";
+import { HStack } from "@astryxdesign/core/HStack";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, RotateCcw, TriangleAlert } from "lucide-react";
+import { availability, coversDate, demoWeeks, scenarios, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
+import { Avatar, RequestTable, Status } from "./dashboard";
+
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { availability, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
-import { RequestTable } from "./dashboard";
 
 export function Requests({ requests, onOpen, onDecide }: { requests: LeaveRequest[]; onOpen: (request: LeaveRequest) => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
   const [search, setSearch] = useState("");
@@ -12,51 +16,84 @@ export function Requests({ requests, onOpen, onDecide }: { requests: LeaveReques
   const visible = requests.filter(request => (filter === "All" || request.status === filter) &&
     `${request.name} ${request.team} ${request.id} ${request.type}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="card">
-    <div className="view-toolbar"><div className="segmented">{["All", "Pending", "Approved", "Rejected"].map(option =>
-      <button key={option} aria-pressed={filter === option} onClick={() => setFilter(option)}>{option}</button>)}</div>
-      <label className="search-field"><Search size={17} /><input placeholder="Search requests" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search requests" /></label></div>
-    <RequestTable requests={visible} onOpen={onOpen} onDecide={onDecide} />
+    <HStack className="view-toolbar" padding={4} gap={3} justify="between" align="center" wrap="wrap">
+      <SegmentedControl label="Request status" value={filter} onChange={setFilter} size="sm">
+        {["All", "Pending", "Approved", "Rejected"].map(option =>
+          <SegmentedControlItem key={option} value={option} label={option} />)}
+      </SegmentedControl>
+      <TextInput type="search" label="Search requests" isLabelHidden placeholder="Search requests" startIcon="search" hasClear size="sm" value={search} onChange={setSearch} />
+    </HStack>
+    <RequestTable requests={visible} onOpen={onOpen} onDecide={onDecide} onClear={filter !== "All" || search ? () => { setFilter("All"); setSearch(""); } : undefined} />
   </section>;
 }
 
-export function Calendar({ requests }: { requests: LeaveRequest[] }) {
-  const [week, setWeek] = useState(1);
-  const dates = workDates.slice(week * 5, week * 5 + 5);
-  return <section className="card">
-    <div className="section-head"><div><h2>Team availability</h2><p>Available staff after approved leave.</p></div><div className="segmented">{["15–19 Jun", "22–26 Jun"].map((label, index) => <button key={label} aria-pressed={week === index} onClick={() => setWeek(index)}>{label}</button>)}</div></div>
-    <div className="table-wrap"><table className="coverage-table"><thead><tr><th scope="col">Team</th>{dates.map(date => <th scope="col" key={date}>{shortDate(date)}</th>)}</tr></thead>
-      <tbody>{teams.map(team => <tr key={team}><th scope="row">{team}</th>{dates.map(date => {
-        const count = availability(team, date, requests);
-        const low = count < scenarios[team].minimum;
-        return <td key={date}><span className={`coverage-chip ${low ? "low" : ""}`} aria-label={`${count} of ${scenarios[team].headcount} available${low ? ", below target" : ""}`}>{low && <TriangleAlert size={12} aria-hidden="true" />}{count}/{scenarios[team].headcount}</span></td>;
-      })}</tr>)}</tbody></table></div>
-    <p className="view-note"><CalendarDays size={16} /> Amber cells indicate availability below the team’s staffing target.</p>
-  </section>;
-}
-
-export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (team: Team) => void; requests: LeaveRequest[] }) {
-  const [included, setIncluded] = useState<string[]>([]);
+export function Simulator({ initialTeam, linkedRequest, requests, onReview }: {
+  initialTeam: Team;
+  linkedRequest?: LeaveRequest;
+  requests: LeaveRequest[];
+  onReview: (request: LeaveRequest) => void;
+}) {
+  const [team, setTeam] = useState(initialTeam);
+  const [week, setWeek] = useState(() => {
+    if (!linkedRequest) return 1;
+    const index = demoWeeks.findLastIndex(period => period.dates.some(date => coversDate(linkedRequest, date)));
+    return index === -1 ? 1 : index;
+  });
+  const [included, setIncluded] = useState(() => linkedRequest?.status === "Pending" ? [linkedRequest.id] : []);
   const [targetOverride, setTargetOverride] = useState<number | null>(null);
+  const period = demoWeeks[week];
   const scenario = scenarios[team];
   const target = targetOverride ?? scenario.minimum;
-  const pending = requests.filter(request => request.team === team && request.status === "Pending" && request.start <= workDates[9] && request.end >= workDates[5]);
-  const comparison = workDates.slice(5).map(date => {
+  const pending = requests.filter(request => request.team === team && request.status === "Pending" && period.dates.some(date => coversDate(request, date)));
+  const simulated = pending.filter(request => included.includes(request.id));
+  const comparison = period.dates.map(date => {
     const before = availability(team, date, requests);
-    const extra = pending.filter(request => included.includes(request.id) && request.start <= date && request.end >= date).length;
+    const extra = simulated.filter(request => coversDate(request, date)).length;
     return { date, label: shortDate(date), before, after: Math.max(0, before - extra) };
   });
-  const gaps = comparison.filter(day => day.after < target).length;
+  const gaps = comparison.filter(day => day.after < target);
+  const priorGaps = comparison.filter(day => day.before < target).length;
+  const lowest = Math.min(...comparison.map(day => day.after));
+  const linkedInPeriod = linkedRequest && period.dates.some(date => coversDate(linkedRequest, date));
+  const gapCount = gaps.length;
   function reset() { setIncluded([]); setTargetOverride(null); }
 
-  return <div className="sim-grid">
-    <section className="card view-card">
-      <div className="section-head"><div><h2>Scenario inputs</h2><p>Adjust the team’s staffing target and test pending leave.</p></div></div>
-      <div className="view-body fields"><label>Team<select value={team} onChange={event => { onTeam(event.target.value as Team); reset(); }}>{teams.map(option => <option key={option}>{option}</option>)}</select></label>
-      <label>Minimum staffing <output>{target} of {scenario.headcount}</output><input type="range" min={1} max={scenario.headcount} value={target} onChange={event => setTargetOverride(Number(event.target.value))} /></label>
-      <fieldset><legend>Include pending requests</legend>{pending.length ? pending.map(request => <label className="check" key={request.id}><input type="checkbox" checked={included.includes(request.id)} onChange={event => setIncluded(event.target.checked ? [...included, request.id] : included.filter(id => id !== request.id))} /><span><strong>{request.name}</strong><small>{shortDate(request.start)} – {shortDate(request.end)}</small></span></label>) : <p className="muted">No pending requests overlap this week.</p>}</fieldset>
-      <button className="button button-white" onClick={reset}><RotateCcw size={15} /> Reset scenario</button></div>
-    </section>
-    <section className="card"><div className="section-head"><div><h2>Projected coverage</h2><p>22–26 June 2026 · {team}</p></div><span className={`coverage-chip ${gaps ? "low" : ""}`} aria-live="polite">{gaps > 0 && <TriangleAlert size={12} aria-hidden="true" />}{gaps} {gaps === 1 ? "day" : "days"} below target</span></div>
+  return <div className="scenario-workspace">
+    {linkedRequest && <section className="linked-request" aria-label="Request under review">
+      <Avatar name={linkedRequest.name} color={linkedRequest.color} />
+      <div className="linked-description"><h2>{linkedRequest.name}</h2>
+        <p>{linkedRequest.type} · {shortDate(linkedRequest.start)}{linkedRequest.start !== linkedRequest.end && ` – ${shortDate(linkedRequest.end)}`}</p>
+        {!linkedInPeriod && <p>These dates fall outside the selected coverage week.</p>}
+      </div>
+      <Status status={linkedRequest.status} />
+      <button className="button button-white" onClick={() => onReview(linkedRequest)}>Review request <ArrowRight size={15} /></button>
+    </section>}
+    <div className="sim-grid">
+      <section className="card scenario-inputs">
+        <div className="section-head"><div><h2>Scenario inputs</h2><p>Choose a team, staffing target, and pending leave.</p></div></div>
+        <div className="view-body fields">
+          <label>Team<select value={team} onChange={event => { setTeam(event.target.value as Team); setTargetOverride(null); }}>{teams.map(option => <option key={option}>{option}</option>)}</select></label>
+          <label>Coverage week<select value={week} onChange={event => setWeek(Number(event.target.value))}>{demoWeeks.map(({ label }, index) => <option value={index} key={label}>{label} 2026</option>)}</select></label>
+          <label className="target-control"><span>Minimum staffing <output>{target} of {scenario.headcount}</output></span><input type="range" aria-label="Minimum staffing" min={1} max={scenario.headcount} value={target} onChange={event => setTargetOverride(Number(event.target.value))} /></label>
+          <fieldset className="scenario-checklist"><legend>Include pending requests</legend>
+            {pending.length ? pending.map(request => <label className="check" key={request.id}>
+              <input type="checkbox" checked={included.includes(request.id)} onChange={event => {
+                const checked = event.target.checked;
+                setIncluded(previous => checked ? [...previous, request.id] : previous.filter(id => id !== request.id));
+              }} />
+              <span><strong>{request.name}</strong><small>{shortDate(request.start)}{request.start !== request.end && ` – ${shortDate(request.end)}`}</small></span>
+            </label>) : <p className="muted">No pending requests overlap this week.</p>}
+          </fieldset>
+          <button className="button button-white" onClick={reset}><RotateCcw size={15} /> Reset scenario</button>
+        </div>
+      </section>
+      <section className="card scenario-results">
+        <div className="section-head"><div><h2>Projected coverage</h2><p>{period.label} 2026 · {team}</p></div></div>
+        <div className="scenario-summary" aria-live="polite" aria-atomic="true">
+          <div><strong>{simulated.length}</strong><span>{simulated.length === 1 ? "Request included" : "Requests included"}</span></div>
+          <div><strong>{lowest}<small> / {scenario.headcount}</small></strong><span>Lowest headcount</span></div>
+          <div className={gapCount ? "summary-warning" : ""}><strong>{gapCount}</strong><span>{gapCount === 1 ? "Day below target" : "Days below target"}</span></div>
+        </div>
       <div className="chart-toolbar"><div className="chart-legend"><span><i className="legend-solid" /> Projected</span><span><i className="legend-current" /> Current</span><span><i className="legend-dash" /> Target ({target})</span></div></div>
       <div className="sim-chart-wrap"><div className="sim-chart" role="img" aria-label={`Projected ${team} coverage: ${comparison.map(day => `${day.label} ${day.after} of ${scenario.headcount}`).join(", ")}. Target ${target}.`}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 170 }}>
@@ -72,10 +109,32 @@ export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (tea
           </ComposedChart>
         </ResponsiveContainer>
       </div></div>
-      <div className="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Current</th><th scope="col">Projected</th><th scope="col">Target</th></tr></thead>
-      <tbody>{comparison.map(({ date, before, after }) => <tr key={date}><th scope="row">{shortDate(date)}</th><td>{before}</td><td><span className={`coverage-chip ${after < target ? "low" : ""}`}>{after < target && <TriangleAlert size={12} aria-hidden="true" />}{after}</span></td><td>{target}</td></tr>)}</tbody></table></div>
-      <p className="view-note">Estimates use the demo roster and approved absences. Scenario changes apply only to this comparison.</p>
-    </section>
+        <div className="table-wrap"><table className="scenario-table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Available headcount</th><th scope="col">Staffing gap</th></tr></thead>
+          <tbody>{comparison.map(({ date, before, after }) => {
+            const gap = target - after;
+            return <tr key={date}><th scope="row">{shortDate(date)}</th>
+              <td><div className="coverage-bars" role="img" aria-label={`Current ${before}, projected ${after}, target ${target}`}>
+                <div className="coverage-track" aria-hidden="true">
+                  <i className="current-swatch" style={{ width: `${before / scenario.headcount * 100}%` }} />
+                  <i className={gap > 0 ? "shortfall-swatch" : "projected-swatch"} style={{ width: `${after / scenario.headcount * 100}%` }} />
+                  <i className="target-swatch" style={{ left: `${target / scenario.headcount * 100}%` }} />
+                </div>
+                <span aria-hidden="true">{before} <ArrowRight size={11} /> {after}</span>
+              </div></td>
+              <td>{gap > 0 ? <span className="coverage-chip low">{gap} short</span> : <span className="muted">Meets target</span>}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>
+        <div className={`scenario-foot ${gapCount ? "has-gap" : ""}`}>
+          {gapCount > 0 && <TriangleAlert size={16} aria-hidden="true" />}
+          <p><strong>{gapCount} {gapCount === 1 ? "day" : "days"} below target</strong>
+            {gapCount !== priorGaps && ` · ${priorGaps} before applying this scenario`}
+            <small>{gapCount ? gaps.map(day => shortDate(day.date)).join(", ") : "All projected days meet the selected staffing target."}</small>
+          </p>
+        </div>
+      </section>
+    </div>
   </div>;
 }
 

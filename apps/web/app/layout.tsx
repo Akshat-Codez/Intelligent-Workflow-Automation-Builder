@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import "./display-fonts.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,12 +13,6 @@ const themeInitScript = `try{var t=localStorage.getItem("leaveos-theme");var m=w
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500;1,6..72,600&display=swap"
-        />
-      </head>
       <body>
         <Script id="leaveos-theme-init" strategy="beforeInteractive">
           {themeInitScript}

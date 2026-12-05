@@ -1,5 +1,5 @@
-import { Workspace } from "../../features/workspace";
+import { Entry } from "../../features/entry";
 
 export default function WorkspacePage() {
-  return <Workspace />;
+  return <Entry />;
 }

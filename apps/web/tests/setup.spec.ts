@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+test("sets up business and personal workspaces and keeps personal time off separate", async ({ page }) => {
+  await page.goto("/workspace");
+  await expect(page.getByRole("heading", { name: "How will you use LeaveOS?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await page.getByRole("radio", { name: /Business use/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Workspace name").fill("Fieldwork Studio");
+  await page.getByRole("button", { name: "Open dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Workforce overview" })).toBeVisible();
+  await expect(page.getByText("Fieldwork Studio", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Switch workspace" }).click();
+  await page.getByRole("radio", { name: /Personal use/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Your name").fill("Jamie");
+  await page.getByRole("button", { name: "Open dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "My time off" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No time off recorded" })).toBeVisible();
+  await page.getByRole("button", { name: "Add time off" }).click();
+  await page.getByLabel("Start date").fill("2026-12-07");
+  await page.getByLabel("End date").fill("2026-12-08");
+  await page.getByRole("button", { name: "Save time off" }).click();
+  await expect(page.getByRole("row", { name: /Annual leave/ })).toContainText("7 Dec – 8 Dec");
+  await page.reload();
+  await expect(page.getByRole("row", { name: /Annual leave/ })).toContainText("7 Dec – 8 Dec");
+  await page.getByRole("button", { name: "Switch workspace" }).click();
+  await page.getByRole("radio", { name: /Business use/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Workspace name").fill("Fieldwork Studio");
+  await page.getByRole("button", { name: "Open dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Workforce overview" })).toBeVisible();
+  await expect(page.getByText("7 Dec – 8 Dec")).toHaveCount(0);
+});

@@ -19,3 +19,15 @@ Browser tests cover request approval and calendar changes, browser persistence, 
 - `npm run typecheck` passed with strict TypeScript enabled.
 - `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm test` passed all five tests against the production build. The suite also exercised the notifications panel, a sample policy, and restoring demo requests.
 - Desktop and mobile overview captures were inspected at 1440 and 390 pixels. The mobile page measured 390 pixels wide with no page-level horizontal overflow.
+
+## Coverage review verification
+
+- The production build and its TypeScript check passed.
+- All six Playwright tests passed against the updated production build. The added test checks the inline staffing warning, request preselection, week changes, return to the review dialog, and the updated baseline after approval.
+- The coverage comparison was inspected at desktop and mobile widths and measured 390 pixels across at a 390-pixel viewport.
+
+## Workspace setup and design verification
+
+- The production build and its TypeScript check passed.
+- All seven Playwright tests passed against the production build. The setup test covers both branches, names, switching, and reloading a saved personal time-off entry.
+- The refreshed business overview and setup screen were inspected at desktop width. The personal planner was inspected at 390 pixels with no page-level overflow.

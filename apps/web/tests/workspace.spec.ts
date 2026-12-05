@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("leaveos-profile-v1")) localStorage.setItem("leaveos-profile-v1", JSON.stringify({ use: "business", name: "Northstar Studio" }));
+  });
+});
+
 test("reviews a request and updates staffing and saved state", async ({ page }) => {
   await page.goto("/workspace");
   await expect(page.getByRole("heading", { name: "Workforce overview" })).toBeVisible();
@@ -9,12 +15,18 @@ test("reviews a request and updates staffing and saved state", async ({ page }) 
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Request approved.");
   await page.getByRole("link", { name: "Team calendar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 staffing gaps" })).toBeVisible();
   const design = page.getByRole("row", { name: /Product Design/ });
+  await expect(design.getByText("Min. 9")).toBeVisible();
+  await expect(design.getByText("1 short")).toBeVisible();
   await expect(design.getByLabel("8 of 12 available, below target")).toBeVisible();
   await page.reload();
   await expect(design.getByLabel("8 of 12 available, below target")).toBeVisible();
   await page.getByRole("link", { name: /Leave requests/ }).click();
-  await page.getByRole("button", { name: "Approved", exact: true }).click();
+  const pending = page.getByRole("radio", { name: "Pending", exact: true });
+  await pending.click();
+  await pending.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Approved", exact: true })).toBeChecked();
   await expect(page.getByRole("row", { name: /Priya Sharma/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Marcus Chen/ })).toHaveCount(0);
 });
@@ -31,7 +43,12 @@ test("creates, searches, and rejects a request", async ({ page }) => {
   await page.getByRole("button", { name: "Submit request" }).click();
   await expect(page.getByRole("status")).toHaveText("Leave request submitted.");
   await page.getByRole("button", { name: "View all requests" }).click();
-  await page.getByRole("textbox", { name: "Search requests" }).fill("Jamie Park");
+  const search = page.getByRole("searchbox", { name: "Search requests" });
+  await search.fill("No matching employee");
+  await expect(page.getByRole("heading", { name: "No requests found" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toHaveValue("");
+  await search.fill("Jamie Park");
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await page.getByRole("button", { name: "Review request from Jamie Park" }).click();
   await page.getByRole("button", { name: "Reject", exact: true }).click();
@@ -55,12 +72,12 @@ test("fits a mobile viewport, filters the chart, and keeps theme settings", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace");
   await page.getByRole("combobox", { name: "Filter workforce chart by team" }).selectOption("Engineering");
-  await page.getByRole("button", { name: "Last week" }).click();
+  await page.getByRole("radio", { name: "Last week" }).click();
   await expect(page.getByRole("img", { name: /Engineering availability, last week: 15 Jun/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await page.getByRole("radio", { name: "Dark", exact: true }).click();
   await page.reload();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "New request" }).click();
@@ -152,4 +169,25 @@ test("interactive landing showcase works in both themes and stays responsive", a
     expect(overflow).toBeLessThanOrEqual(0);
   }
   expect(errors).toEqual([]);
+});
+
+test("carries a pending request into coverage review and back to the decision", async ({ page }) => {
+  await page.goto("/workspace");
+  await page.getByRole("button", { name: "Review request from Priya Sharma" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Below the staffing target on 23 Jun.");
+  await page.getByRole("button", { name: "Check coverage" }).click();
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByRole("checkbox", { name: /Priya Sharma/ })).toBeChecked();
+  const row = page.getByRole("row", { name: /23 Jun/ });
+  await expect(row.getByRole("img")).toHaveAccessibleName("Current 9, projected 8, target 9");
+  await expect(row).toContainText("1 short");
+  await page.getByLabel("Coverage week").selectOption("0");
+  await expect(page.getByText("These dates fall outside the selected coverage week.")).toBeVisible();
+  await page.getByLabel("Coverage week").selectOption("1");
+  await expect(page.getByRole("checkbox", { name: /Priya Sharma/ })).toBeChecked();
+  await page.getByRole("button", { name: "Review request", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Pending review");
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(row.getByRole("img")).toHaveAccessibleName("Current 8, projected 8, target 9");
+  await expect(page.getByRole("region", { name: "Request under review" })).toContainText("Approved");
 });

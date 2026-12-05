@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="LeaveOS design preview for the weekly staffing ledger.">
+<title>LeaveOS coverage ledger</title>
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: LeaveOS · signature: coverage ledger · v2.0.0 */
+@font-face{font-family:Manrope;src:url("../../apps/web/public/manrope.woff2") format("woff2");font-weight:400 800;font-display:swap}
+:root{--background:#F6F5F0;--surface1:#FDFCF9;--text1:#172B24;--text2:#54645B;--border:#E0E2D9;--accent:#173F32;--meter:#398369;--gap-fill:#9B5B19;--gap-ink:#805611;--gap-surface:#FAF0D9;--font:Manrope,Arial,sans-serif;--body:14px;--display:36px;--label:12px;--space-xs:4px;--space-sm:8px;--space-lg:16px;--space-page:32px;--radius-panel:7px;--radius-meter:4px;}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--background:#161D19;--surface1:#212C25;--text1:#E7F0E8;--text2:#B0C0B5;--border:#37473E;--accent:#287957;--meter:#77C69C;--gap-fill:#E2AE65;--gap-ink:#F5CE85;--gap-surface:#4F4127;}}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--background);color:var(--text1);font:500 var(--body)/1.5 var(--font)}
+main{max-width:76rem;margin-inline:auto;padding:var(--space-page) var(--space-lg)}
+h1{font-size:var(--display);font-weight:600;line-height:1.12;margin:0 0 var(--space-sm);text-wrap:balance;overflow-wrap:break-word;min-width:0}
+p,small{color:var(--text2)}
+section{background:var(--surface1);color:var(--text1);border:1px solid var(--border);border-radius:var(--radius-panel)}
+h2{font-size:var(--body);font-weight:600;margin:var(--space-lg)}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+th,td{padding:var(--space-lg);border-top:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+th:first-child{width:23%}
+thead th{background:var(--background);font-size:var(--label);font-weight:600}
+small{display:block;font-size:var(--label)}
+.gap{background:var(--gap-surface);color:var(--gap-ink)}
+.gap small{color:var(--gap-ink)}
+meter{display:block;width:100%;height:var(--space-sm);margin-block:var(--space-xs);appearance:none}
+meter::-webkit-meter-bar{background:var(--border);border:0;border-radius:var(--radius-meter)}
+meter::-webkit-meter-optimum-value{background:var(--meter);border-radius:var(--radius-meter)}
+meter::-webkit-meter-suboptimum-value{background:var(--gap-fill);border-radius:var(--radius-meter)}
+@media(max-width:600px){main{padding-inline:var(--space-sm)}th,td{padding:var(--space-xs)}h2{margin:var(--space-sm)}}
+</style>
+<main>
+  <h1>Team calendar</h1>
+  <p>Sample coverage for the week of 22 June 2026</p>
+  <section aria-labelledby="availability"><h2 id="availability">Team availability</h2>
+    <table><thead><tr><th scope="col">Team</th><th scope="col">Mon<small>22 Jun</small></th><th scope="col">Tue<small>23 Jun</small></th><th scope="col">Wed<small>24 Jun</small></th><th scope="col">Thu<small>25 Jun</small></th><th scope="col">Fri<small>26 Jun</small></th></tr></thead>
+    <tbody><tr><th scope="row">Product Design<small>Min. 9</small></th><td><b>11</b>/12<meter min="0" max="12" low="9" optimum="12" value="11" aria-label="11 of 12 available"></meter></td><td><b>9</b>/12<meter min="0" max="12" low="9" optimum="12" value="9" aria-label="9 of 12 available"></meter></td><td><b>10</b>/12<meter min="0" max="12" low="9" optimum="12" value="10" aria-label="10 of 12 available"></meter></td><td><b>11</b>/12<meter min="0" max="12" low="9" optimum="12" value="11" aria-label="11 of 12 available"></meter></td><td><b>12</b>/12<meter min="0" max="12" low="9" optimum="12" value="12" aria-label="12 of 12 available"></meter></td></tr><tr><th scope="row">Engineering<small>Min. 18</small></th><td><b>21</b>/24<meter min="0" max="24" low="18" optimum="24" value="21" aria-label="21 of 24 available"></meter></td><td><b>19</b>/24<meter min="0" max="24" low="18" optimum="24" value="19" aria-label="19 of 24 available"></meter></td><td><b>22</b>/24<meter min="0" max="24" low="18" optimum="24" value="22" aria-label="22 of 24 available"></meter></td><td><b>23</b>/24<meter min="0" max="24" low="18" optimum="24" value="23" aria-label="23 of 24 available"></meter></td><td><b>24</b>/24<meter min="0" max="24" low="18" optimum="24" value="24" aria-label="24 of 24 available"></meter></td></tr><tr><th scope="row">Operations<small>Min. 9</small></th><td><b>11</b>/12<meter min="0" max="12" low="9" optimum="12" value="11" aria-label="11 of 12 available"></meter></td><td><b>11</b>/12<meter min="0" max="12" low="9" optimum="12" value="11" aria-label="11 of 12 available"></meter></td><td><b>11</b>/12<meter min="0" max="12" low="9" optimum="12" value="11" aria-label="11 of 12 available"></meter></td><td class="gap"><b>8</b>/12<meter min="0" max="12" low="9" optimum="12" value="8" aria-label="8 of 12 available"></meter><small>1 short</small></td><td><b>12</b>/12<meter min="0" max="12" low="9" optimum="12" value="12" aria-label="12 of 12 available"></meter></td></tr></tbody></table>
+  </section>
+</main>
+</html>

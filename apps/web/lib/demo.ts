@@ -31,6 +31,14 @@ export const scenarios = {
 
 export const workDates = ["15", "16", "17", "18", "19", "22", "23", "24", "25", "26"].map(day => "2026-06-" + day);
 export const demoToday = "2026-06-25";
+export const demoWeeks = [
+  { label: "15–19 June", dates: workDates.slice(0, 5) },
+  { label: "22–26 June", dates: workDates.slice(5) },
+] as const;
+
+export function coversDate(request: LeaveRequest, date: string) {
+  return request.start <= date && request.end >= date;
+}
 
 export function shortDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
@@ -54,7 +62,7 @@ export function dayCount(start: string, end: string) {
 export function availability(team: Team, date: string, requests: LeaveRequest[]) {
   const sample = workDates.indexOf(date);
   const scenario = scenarios[team];
-  const approved = requests.filter(request => request.team === team && request.status === "Approved" && request.start <= date && request.end >= date).length;
+  const approved = requests.filter(request => request.team === team && request.status === "Approved" && coversDate(request, date)).length;
   return Math.max(0, (scenario.baseline[sample] ?? scenario.headcount) - approved);
 }
 
