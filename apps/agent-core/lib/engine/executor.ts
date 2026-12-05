@@ -61,6 +61,26 @@ function findNumericForCondition(
   return null;
 }
 
+const NUM_TOKEN = /-?\d{1,3}(?:,\d{3})+|-?\d+(?:\.\d+)?/;
+
+function parseNum(raw: string): number {
+  return Number(raw.replace(/,/g, ""));
+}
+
+function evaluateSingleNumericClause(clause: string, numericVal: number): boolean | null {
+  const numMatch = clause.match(NUM_TOKEN);
+  if (!numMatch) return null;
+  const threshold = parseNum(numMatch[0]);
+  if (!Number.isFinite(threshold)) return null;
+
+  if (/(>=|at least|or more|or above|minimum)/.test(clause)) return numericVal >= threshold;
+  if (/(<=|or less|or below|at most|up to|no more than|not over)/.test(clause)) return numericVal <= threshold;
+  if (/(>|over|above|greater than|more than|exceeds?)/.test(clause)) return numericVal > threshold;
+  if (/(<|under|below|less than|fewer than)/.test(clause)) return numericVal < threshold;
+  if (/(=|equals?)/.test(clause)) return numericVal === threshold;
+  return null;
+}
+
 /**
  * Deterministic, eval-free condition matcher for decision edges.
  */
@@ -71,17 +91,30 @@ export function evaluateCondition(
   const cond = condition.trim().toLowerCase();
   if (!cond) return false;
 
-  // 1. Numeric threshold expressions (e.g. "over $1,000", "500 or less", "<= $500", "> 1000")
-  const numMatch = cond.match(/\$?\s*(-?\d{1,3}(?:,\d{3})+|-?\d+(?:\.\d+)?)/);
-  if (numMatch) {
-    const threshold = Number(numMatch[1].replace(/,/g, ""));
+  // 1. Numeric threshold & range expressions (e.g. "> $250 and <= $2500", "$100 to $1,000", "over $1,000")
+  if (NUM_TOKEN.test(cond)) {
     const numericVal = findNumericForCondition(cond, context);
-    if (numericVal !== null && Number.isFinite(threshold)) {
-      if (/(>=|at least|or more|or above|minimum)/.test(cond)) return numericVal >= threshold;
-      if (/(<=|or less|or below|at most|up to|no more than|not over)/.test(cond)) return numericVal <= threshold;
-      if (/(>|over|above|greater than|more than|exceeds?)/.test(cond)) return numericVal > threshold;
-      if (/(<|under|below|less than|fewer than)/.test(cond)) return numericVal < threshold;
-      if (/(=|equals?)/.test(cond)) return numericVal === threshold;
+    if (numericVal !== null) {
+      // Explicit inclusive range without comparison operators (e.g. "$100 to $1,000", "between 100 and 500")
+      if (!/[<>]=?/.test(cond)) {
+        const rangeMatch = cond.match(
+          /(?:between\s+)?\$?\s*(-?\d{1,3}(?:,\d{3})+|-?\d+(?:\.\d+)?)\s*(?:to|and|-)\s*\$?\s*(-?\d{1,3}(?:,\d{3})+|-?\d+(?:\.\d+)?)/
+        );
+        if (rangeMatch) {
+          const low = parseNum(rangeMatch[1]);
+          const high = parseNum(rangeMatch[2]);
+          if (Number.isFinite(low) && Number.isFinite(high)) {
+            return numericVal >= Math.min(low, high) && numericVal <= Math.max(low, high);
+          }
+        }
+      }
+
+      // Compound conjunctions (e.g. "> $250 and <= $2500")
+      const clauses = cond.split(/\s+(?:and|&&)\s+/).map((c) => c.trim()).filter(Boolean);
+      const results = clauses.map((c) => evaluateSingleNumericClause(c, numericVal));
+      if (results.length > 0 && results.every((r) => r !== null)) {
+        return results.every(Boolean);
+      }
     }
   }
 

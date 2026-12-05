@@ -135,6 +135,17 @@ check(
     !evaluateCondition("over $1,000", { amount: 750 })
 );
 check(
+  "executor evaluates compound range '> $250 and <= $2500'",
+  evaluateCondition("> $250 and <= $2500", { amount: 750 }) &&
+    !evaluateCondition("> $250 and <= $2500", { amount: 250 }) &&
+    !evaluateCondition("> $250 and <= $2500", { amount: 3000 })
+);
+check(
+  "executor evaluates inclusive range '$100 to $1,000'",
+  evaluateCondition("$100 to $1,000", { amount: 500 }) &&
+    !evaluateCondition("$100 to $1,000", { amount: 50 })
+);
+check(
   "executor matches named numeric context key",
   evaluateCondition("days > 5", { amount: 100, days: 7 }) &&
     !evaluateCondition("days > 5", { amount: 100, days: 2 })

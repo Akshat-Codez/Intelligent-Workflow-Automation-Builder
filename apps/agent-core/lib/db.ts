@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import WebSocket from "ws";
 
 let cachedDb: SupabaseClient | null = null;
 
@@ -13,7 +14,14 @@ export function getDb(): SupabaseClient {
       "Missing Supabase URL/key (set NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY or SUPABASE_URL + SUPABASE_SECRET_KEY)"
     );
   }
-  cachedDb = createClient(url, key);
+  cachedDb = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    realtime: {
+      transport: WebSocket as unknown as NonNullable<
+        NonNullable<Parameters<typeof createClient>[2]>["realtime"]
+      >["transport"],
+    },
+  });
   return cachedDb;
 }
 
