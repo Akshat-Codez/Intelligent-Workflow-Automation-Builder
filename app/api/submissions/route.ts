@@ -13,9 +13,11 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 const CreateSubmissionSchema = z.object({
   workflowId: z.string().uuid(),
   data: z.record(z.unknown()),
+  submittedBy: z.string().trim().min(1).optional(),
 });
 
 const StatusFilterSchema = z.enum(["pending", "approved", "rejected"]);
+const SubmittedByFilterSchema = z.string().trim().min(1);
 
 export async function POST(request: Request) {
   const body = await parseJsonBody(request);
@@ -70,6 +72,7 @@ export async function POST(request: Request) {
         current_step: outcome.currentStep,
         status: outcome.status,
         has_rejection: false,
+        submitted_by: parsedBody.data.submittedBy ?? null,
       })
       .select()
       .single();
@@ -95,6 +98,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get("status");
+  const submittedByParam = searchParams.get("submitted_by");
 
   let statusFilter: z.infer<typeof StatusFilterSchema> | undefined;
   if (statusParam !== null) {
@@ -103,6 +107,16 @@ export async function GET(request: Request) {
       return badRequest("Invalid status filter");
     }
     statusFilter = parsedStatus.data;
+  }
+
+  let submittedByFilter: string | undefined;
+  if (submittedByParam !== null) {
+    const parsedSubmittedBy =
+      SubmittedByFilterSchema.safeParse(submittedByParam);
+    if (!parsedSubmittedBy.success) {
+      return badRequest("Invalid submitted_by filter");
+    }
+    submittedByFilter = parsedSubmittedBy.data;
   }
 
   try {
@@ -114,6 +128,10 @@ export async function GET(request: Request) {
 
     if (statusFilter) {
       query = query.eq("status", statusFilter);
+    }
+
+    if (submittedByFilter) {
+      query = query.eq("submitted_by", submittedByFilter);
     }
 
     const { data, error } = await query;

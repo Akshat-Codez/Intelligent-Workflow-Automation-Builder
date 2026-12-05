@@ -20,7 +20,7 @@ function check(ok, message) {
 
 // Responses may be the row itself or wrapped, e.g. { submission: {...} }
 const row = (json) =>
-    json?.submission ?? json?.workflow ?? json?.data ?? json;
+    json?.submission ?? json?.workflow ?? json;
 
 const definition = {
     title: "Smoke Test Expense",

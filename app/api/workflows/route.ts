@@ -4,6 +4,26 @@ import { WorkflowSchema } from "@/lib/schema";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { validateWorkflow } from "@/lib/validate";
 
+export async function GET() {
+  try {
+    const supabase = getSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("workflows")
+      .select()
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Failed to fetch workflows:", error.message);
+      return internalError();
+    }
+
+    return NextResponse.json(data ?? [], { status: 200 });
+  } catch (err) {
+    console.error("GET /api/workflows error:", err);
+    return internalError();
+  }
+}
+
 export async function POST(request: Request) {
   const body = await parseJsonBody(request);
   if (!body.ok) {
