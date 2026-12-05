@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockSendMail = vi.fn();
 const mockCreateTransport = vi.fn(() => ({ sendMail: mockSendMail }));
+const mockGetUser = vi.fn();
 const mockGetSupabaseServerClient = vi.fn();
 
 vi.mock("server-only", () => ({}));
@@ -124,6 +125,7 @@ describe("createMeetingDraft", () => {
   it("saves a meeting draft with status pending", async () => {
     let insertedPayload: Record<string, unknown> | null = null;
     mockGetSupabaseServerClient.mockReturnValue({
+      auth: { getUser: mockGetUser },
       from: vi.fn(() => ({
         insert: vi.fn((payload: Record<string, unknown>) => {
           insertedPayload = payload;
@@ -165,6 +167,49 @@ describe("createMeetingDraft", () => {
 describe("POST /api/meetings/[id]/approve", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({
+      data: {
+        user: {
+          id: "ent-1",
+          email: "admin@northstar.local",
+          app_metadata: { role: "enterprise" },
+        },
+      },
+      error: null,
+    });
+  });
+
+  it("returns 401 without token and 403 for non-enterprise role", async () => {
+    const noAuth = await approveMeetingPost(
+      new Request(`http://localhost/api/meetings/${DRAFT_ID}/approve`, {
+        method: "POST",
+      }),
+      { params: Promise.resolve({ id: DRAFT_ID }) }
+    );
+    expect(noAuth.status).toBe(401);
+
+    mockGetSupabaseServerClient.mockReturnValue({
+      auth: { getUser: mockGetUser },
+    });
+    mockGetUser.mockResolvedValueOnce({
+      data: {
+        user: {
+          id: "user-1",
+          email: "person@northstar.local",
+          app_metadata: { role: "personal" },
+        },
+      },
+      error: null,
+    });
+
+    const forbiddenRes = await approveMeetingPost(
+      new Request(`http://localhost/api/meetings/${DRAFT_ID}/approve`, {
+        method: "POST",
+        headers: { Authorization: "Bearer personal-token" },
+      }),
+      { params: Promise.resolve({ id: DRAFT_ID }) }
+    );
+    expect(forbiddenRes.status).toBe(403);
   });
 
   it("sends once to allowlisted recipients, blocks non-allowlisted, and records per-recipient success/failure", async () => {
@@ -188,6 +233,7 @@ describe("POST /api/meetings/[id]/approve", () => {
     let finalUpdatePayload: Record<string, unknown> | null = null;
 
     mockGetSupabaseServerClient.mockReturnValue({
+      auth: { getUser: mockGetUser },
       from: vi.fn(() => ({
         update: vi.fn((payload: Record<string, unknown>) => {
           if (payload.status === "sending") {
@@ -223,6 +269,7 @@ describe("POST /api/meetings/[id]/approve", () => {
     const res = await approveMeetingPost(
       new Request(`http://localhost/api/meetings/${DRAFT_ID}/approve`, {
         method: "POST",
+        headers: { Authorization: "Bearer ent-token" },
       }),
       { params: Promise.resolve({ id: DRAFT_ID }) }
     );
@@ -256,6 +303,7 @@ describe("POST /api/meetings/[id]/approve", () => {
 
   it("blocks double sends with 409 when draft is not pending", async () => {
     mockGetSupabaseServerClient.mockReturnValue({
+      auth: { getUser: mockGetUser },
       from: vi.fn(() => ({
         update: vi.fn(() => ({
           eq: vi.fn(() => ({
@@ -282,6 +330,7 @@ describe("POST /api/meetings/[id]/approve", () => {
     const res = await approveMeetingPost(
       new Request(`http://localhost/api/meetings/${DRAFT_ID}/approve`, {
         method: "POST",
+        headers: { Authorization: "Bearer ent-token" },
       }),
       { params: Promise.resolve({ id: DRAFT_ID }) }
     );
@@ -292,6 +341,7 @@ describe("POST /api/meetings/[id]/approve", () => {
 
   it("returns 404 when draft does not exist", async () => {
     mockGetSupabaseServerClient.mockReturnValue({
+      auth: { getUser: mockGetUser },
       from: vi.fn(() => ({
         update: vi.fn(() => ({
           eq: vi.fn(() => ({
@@ -315,6 +365,7 @@ describe("POST /api/meetings/[id]/approve", () => {
     const res = await approveMeetingPost(
       new Request(`http://localhost/api/meetings/${DRAFT_ID}/approve`, {
         method: "POST",
+        headers: { Authorization: "Bearer ent-token" },
       }),
       { params: Promise.resolve({ id: DRAFT_ID }) }
     );

@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workflow } from "../lib/schema";
 import { simulateWorkflow, validateSubmissionData } from "../lib/submissions";
 
+const mockGetUser = vi.fn();
 const mockGetSupabaseServerClient = vi.fn();
+
+function mockSupabase(client: Record<string, unknown>) {
+  mockGetSupabaseServerClient.mockReturnValue({
+    auth: { getUser: mockGetUser },
+    ...client,
+  });
+}
 
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/supabase/server", () => ({
@@ -67,11 +75,28 @@ const twoStageWorkflow: Workflow = {
   ],
 };
 
-function makeJsonRequest(url: string, method: string, body?: unknown): Request {
+function makeJsonRequest(
+  url: string,
+  method: string,
+  body?: unknown,
+  token: string | null = "ent-token"
+): Request {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   return new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function makeGetRequest(url: string, token: string | null = "ent-token"): Request {
+  return new Request(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }
 
@@ -143,6 +168,17 @@ describe("simulateWorkflow", () => {
 describe("API routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({
+      data: {
+        user: {
+          id: "ent-1",
+          email: "admin@northstar.local",
+          app_metadata: { role: "enterprise" },
+        },
+      },
+      error: null,
+    });
+    mockSupabase({});
   });
 
   it("POST /api/workflows validates and saves valid workflows", async () => {
@@ -150,7 +186,7 @@ describe("API routes", () => {
       data: { id: WORKFLOW_ID, definition: twoStageWorkflow },
       error: null,
     });
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         insert: vi.fn(() => ({
           select: vi.fn(() => ({ single: insertSingle })),
@@ -186,11 +222,10 @@ describe("API routes", () => {
       makeJsonRequest("http://localhost/api/workflows", "POST", badWf)
     );
     expect(res.status).toBe(400);
-    expect(mockGetSupabaseServerClient).not.toHaveBeenCalled();
   });
 
   it("GET /api/workflows/[id] returns 404 when not found", async () => {
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           eq: vi.fn(() => ({
@@ -201,7 +236,7 @@ describe("API routes", () => {
     });
 
     const res = await workflowGet(
-      new Request(`http://localhost/api/workflows/${WORKFLOW_ID}`),
+      makeGetRequest(`http://localhost/api/workflows/${WORKFLOW_ID}`),
       { params: Promise.resolve({ id: WORKFLOW_ID }) }
     );
     expect(res.status).toBe(404);
@@ -221,7 +256,7 @@ describe("API routes", () => {
       has_rejection: false,
     };
 
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn((table: string) => {
         if (table === "workflows") {
           return {
@@ -275,14 +310,14 @@ describe("API routes", () => {
 
   it("GET /api/submissions returns 400 on invalid status filter and 500 without details on DB error", async () => {
     const badFilterRes = await submissionsGet(
-      new Request("http://localhost/api/submissions?status=bogus")
+      makeGetRequest("http://localhost/api/submissions?status=bogus")
     );
     expect(badFilterRes.status).toBe(400);
 
     const consoleErrorSpy = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           order: vi.fn(() => ({
@@ -296,7 +331,7 @@ describe("API routes", () => {
     });
 
     const dbErrRes = await submissionsGet(
-      new Request("http://localhost/api/submissions?status=pending")
+      makeGetRequest("http://localhost/api/submissions?status=pending")
     );
     expect(dbErrRes.status).toBe(500);
     const errJson = await dbErrRes.json();
@@ -306,7 +341,7 @@ describe("API routes", () => {
   });
 
   it("GET /api/submissions/[id] returns submission with audit logs", async () => {
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn((table: string) => {
         if (table === "submissions") {
           return {
@@ -337,7 +372,7 @@ describe("API routes", () => {
     });
 
     const res = await submissionGet(
-      new Request(`http://localhost/api/submissions/${SUBMISSION_ID}`),
+      makeGetRequest(`http://localhost/api/submissions/${SUBMISSION_ID}`),
       { params: Promise.resolve({ id: SUBMISSION_ID }) }
     );
     expect(res.status).toBe(200);
@@ -346,7 +381,7 @@ describe("API routes", () => {
   });
 
   it("POST /api/submissions/[id]/decide returns 409 when not pending or stepId mismatches", async () => {
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           eq: vi.fn(() => ({
@@ -386,7 +421,7 @@ describe("API routes", () => {
       error: { message: "audit insert failed" },
     });
 
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn((table: string) => {
         if (table === "submissions") {
           return {
@@ -470,7 +505,7 @@ describe("API routes", () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it("POST /api/simulate returns path without touching Supabase", async () => {
+  it("POST /api/simulate returns path without saving to DB", async () => {
     const res = await simulatePost(
       makeJsonRequest("http://localhost/api/simulate", "POST", {
         definition: twoStageWorkflow,
@@ -491,11 +526,10 @@ describe("API routes", () => {
       { stepId: "finance-approval", type: "approval", decision: "approve" },
       { stepId: "final-msg", type: "message" },
     ]);
-    expect(mockGetSupabaseServerClient).not.toHaveBeenCalled();
   });
 
   it("GET /api/workflows lists workflows and hides internal DB errors", async () => {
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           order: vi.fn().mockResolvedValue({
@@ -506,7 +540,9 @@ describe("API routes", () => {
       })),
     });
 
-    const okRes = await workflowsGet();
+    const okRes = await workflowsGet(
+      makeGetRequest("http://localhost/api/workflows")
+    );
     expect(okRes.status).toBe(200);
     const list = await readJson<unknown[]>(okRes);
     expect(list).toHaveLength(1);
@@ -514,7 +550,7 @@ describe("API routes", () => {
     const consoleErrorSpy = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           order: vi.fn().mockResolvedValue({
@@ -525,17 +561,19 @@ describe("API routes", () => {
       })),
     });
 
-    const errRes = await workflowsGet();
+    const errRes = await workflowsGet(
+      makeGetRequest("http://localhost/api/workflows")
+    );
     expect(errRes.status).toBe(500);
     expect(await readJson(errRes)).toEqual({ error: "Internal server error" });
 
     consoleErrorSpy.mockRestore();
   });
 
-  it("POST /api/submissions persists submittedBy and GET /api/submissions filters by submitted_by", async () => {
+  it("POST /api/submissions sets submitted_by from verified user and GET /api/submissions filters by submitted_by", async () => {
     let insertedSubmission: Record<string, unknown> | null = null;
 
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn((table: string) => {
         if (table === "workflows") {
           return {
@@ -577,16 +615,16 @@ describe("API routes", () => {
       makeJsonRequest("http://localhost/api/submissions", "POST", {
         workflowId: WORKFLOW_ID,
         data: { amount: 500, reason: "Hardware" },
-        submittedBy: "alex@northstar.test",
+        submittedBy: "spoofed@evil.test",
       })
     );
     expect(postRes.status).toBe(201);
     expect(insertedSubmission).toMatchObject({
-      submitted_by: "alex@northstar.test",
+      submitted_by: "admin@northstar.local",
     });
 
     const badSubmittedByRes = await submissionsGet(
-      new Request("http://localhost/api/submissions?submitted_by=%20%20")
+      makeGetRequest("http://localhost/api/submissions?submitted_by=%20%20")
     );
     expect(badSubmittedByRes.status).toBe(400);
 
@@ -603,7 +641,7 @@ describe("API routes", () => {
         }).then(resolve),
     };
 
-    mockGetSupabaseServerClient.mockReturnValue({
+    mockSupabase({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           order: vi.fn(() => queryChain),
@@ -612,7 +650,7 @@ describe("API routes", () => {
     });
 
     const getRes = await submissionsGet(
-      new Request(
+      makeGetRequest(
         "http://localhost/api/submissions?status=pending&submitted_by=alex@northstar.test"
       )
     );
@@ -621,5 +659,127 @@ describe("API routes", () => {
       ["status", "pending"],
       ["submitted_by", "alex@northstar.test"],
     ]);
+  });
+
+  it("returns 401 when missing or invalid Bearer token", async () => {
+    const noTokenRes = await workflowsGet(
+      makeGetRequest("http://localhost/api/workflows", null)
+    );
+    expect(noTokenRes.status).toBe(401);
+
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: "invalid jwt" },
+    });
+    const badTokenRes = await submissionsGet(
+      makeGetRequest("http://localhost/api/submissions", "bad-token")
+    );
+    expect(badTokenRes.status).toBe(401);
+  });
+
+  it("enforces 403 for personal users on enterprise routes and isolates personal submissions", async () => {
+    mockGetUser.mockResolvedValue({
+      data: {
+        user: {
+          id: "personal-1",
+          email: "person@northstar.local",
+          app_metadata: { role: "personal" },
+        },
+      },
+      error: null,
+    });
+
+    expect(
+      (
+        await workflowsPost(
+          makeJsonRequest(
+            "http://localhost/api/workflows",
+            "POST",
+            twoStageWorkflow,
+            "personal-token"
+          )
+        )
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await simulatePost(
+          makeJsonRequest(
+            "http://localhost/api/simulate",
+            "POST",
+            {
+              definition: twoStageWorkflow,
+              data: { amount: 500, reason: "Hardware" },
+              decisions: {},
+            },
+            "personal-token"
+          )
+        )
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await decidePost(
+          makeJsonRequest(
+            `http://localhost/api/submissions/${SUBMISSION_ID}/decide`,
+            "POST",
+            { decision: "approve", stepId: "manager-approval" },
+            "personal-token"
+          ),
+          { params: Promise.resolve({ id: SUBMISSION_ID }) }
+        )
+      ).status
+    ).toBe(403);
+
+    mockSupabase({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: {
+                id: SUBMISSION_ID,
+                submitted_by: "other@northstar.local",
+                status: "pending",
+              },
+              error: null,
+            }),
+          })),
+        })),
+      })),
+    });
+
+    const otherSubRes = await submissionGet(
+      makeGetRequest(
+        `http://localhost/api/submissions/${SUBMISSION_ID}`,
+        "personal-token"
+      ),
+      { params: Promise.resolve({ id: SUBMISSION_ID }) }
+    );
+    expect(otherSubRes.status).toBe(403);
+
+    const eqCalls: Array<[string, unknown]> = [];
+    const queryChain = {
+      eq: vi.fn((col: string, val: unknown) => {
+        eqCalls.push([col, val]);
+        return queryChain;
+      }),
+      then: (resolve: (val: unknown) => void) =>
+        Promise.resolve({ data: [], error: null }).then(resolve),
+    };
+    mockSupabase({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          order: vi.fn(() => queryChain),
+        })),
+      })),
+    });
+
+    const listRes = await submissionsGet(
+      makeGetRequest("http://localhost/api/submissions", "personal-token")
+    );
+    expect(listRes.status).toBe(200);
+    expect(eqCalls).toEqual([["submitted_by", "person@northstar.local"]]);
   });
 });

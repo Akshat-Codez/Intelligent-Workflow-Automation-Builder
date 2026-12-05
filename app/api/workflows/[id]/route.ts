@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { internalError, notFound, parseUuidParam } from "@/lib/http";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const { id } = await context.params;
   const parsedId = parseUuidParam(id, "workflow id");
   if (!parsedId.ok) {

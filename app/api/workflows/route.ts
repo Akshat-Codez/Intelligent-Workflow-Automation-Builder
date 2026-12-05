@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
+import { requireAuth, requireEnterprise } from "@/lib/auth";
 import { badRequest, internalError, parseJsonBody } from "@/lib/http";
 import { WorkflowSchema } from "@/lib/schema";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { validateWorkflow } from "@/lib/validate";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   try {
     const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
@@ -25,6 +31,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireEnterprise(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const body = await parseJsonBody(request);
   if (!body.ok) {
     return body.response;

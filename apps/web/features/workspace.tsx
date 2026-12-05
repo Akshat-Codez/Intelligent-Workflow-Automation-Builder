@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, ChevronsUpDown, CircleHelp, ClipboardList, LayoutDashboard, Layers3, Menu, Plus, Settings, X } from "lucide-react";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, ChevronsUpDown, CircleHelp, ClipboardList, LayoutDashboard, Layers3, LogOut, Menu, Plus, Settings, Sparkles, User, X } from "lucide-react";
 import { dayCount, demoRequests, demoToday, leaveTypes, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
+import { AutomationStudio } from "./automation-studio";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
 import { Calendar, Policies, Requests, Simulator } from "./views";
 
@@ -12,6 +13,7 @@ const nav = [
   { id: "calendar", label: "Team calendar", icon: CalendarDays },
   { id: "simulator", label: "Workforce twin", icon: Activity },
   { id: "policies", label: "Policy library", icon: BookOpen },
+  { id: "studio", label: "Automation studio", icon: Sparkles },
 ] as const;
 
 const content: Record<Page, { label: string; title: string; subtitle: string }> = {
@@ -20,6 +22,7 @@ const content: Record<Page, { label: string; title: string; subtitle: string }> 
   calendar: { label: "Team calendar", title: "Team calendar", subtitle: "See who’s available and where coverage is thin." },
   simulator: { label: "Workforce twin", title: "Workforce twin", subtitle: "Compare current and projected team coverage before you make a decision." },
   policies: { label: "Policy library", title: "Policy library", subtitle: "Browse leave guidance and staffing expectations for the demo." },
+  studio: { label: "Automation studio", title: "Automation studio", subtitle: "Compile plain-English workflows, execute rules, approve runs, and inspect audit logs." },
   settings: { label: "Settings", title: "Workspace settings", subtitle: "Manage your local demo preferences." },
 };
 
@@ -30,7 +33,17 @@ function currentPage(): Page {
   return Object.hasOwn(content, hash) ? hash as Page : "overview";
 }
 
-export function Workspace() {
+export function Workspace({
+  userEmail = "Alex Morgan",
+  accessToken,
+  onSwitchToPersonal,
+  onLogout,
+}: {
+  userEmail?: string;
+  accessToken?: string;
+  onSwitchToPersonal?: () => void;
+  onLogout?: () => void;
+} = {}) {
   const [page, setPage] = useState<Page>("overview");
   const [requests, setRequests] = useState(demoRequests);
   const [team, setTeam] = useState<Team>("Product Design");
@@ -110,9 +123,19 @@ export function Workspace() {
         </a>)}
       </nav>
       <div className="side-bottom">
+        {onSwitchToPersonal && (
+          <button className="nav-item" onClick={() => { setMenuOpen(false); onSwitchToPersonal(); }}>
+            <User size={18} strokeWidth={1.8} /><span>Personal portal</span>
+          </button>
+        )}
         <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}><Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
         <button className="nav-item" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><CircleHelp size={18} strokeWidth={1.8} /><span>About this demo</span></button>
-        <div className="profile"><Avatar name="Alex Morgan" /><span><strong>Alex Morgan</strong><small>Operations Manager</small></span></div>
+        {onLogout && (
+          <button className="nav-item" onClick={() => { setMenuOpen(false); onLogout(); }}>
+            <LogOut size={18} strokeWidth={1.8} /><span>Log out</span>
+          </button>
+        )}
+        <div className="profile"><Avatar name={userEmail} /><span><strong>{userEmail}</strong><small>Enterprise workspace</small></span></div>
       </div>
     </aside>
     <div className="main-shell">
@@ -131,6 +154,7 @@ export function Workspace() {
           {page === "calendar" && <Calendar requests={requests} />}
           {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
           {page === "policies" && <Policies />}
+          {page === "studio" && <AutomationStudio accessToken={accessToken} />}
           {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={theme === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}>Dark</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
         </>}
       </main>

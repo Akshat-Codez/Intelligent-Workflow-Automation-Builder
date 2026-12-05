@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { Workflow } from "../lib/schema";
 import { MAX_TEST_CASES, testWorkflow } from "../lib/test-workflow";
 
-const mockGetSupabaseServerClient = vi.fn();
+const mockGetUser = vi.fn();
+const mockGetSupabaseServerClient = vi.fn(() => ({
+  auth: { getUser: mockGetUser },
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/supabase/server", () => ({
@@ -107,11 +110,59 @@ describe("testWorkflow", () => {
 });
 
 describe("POST /api/test-workflow", () => {
-  it("returns 200 with test results and saves nothing to Supabase", async () => {
-    const res = await testWorkflowPost(
+  it("returns 401 without Bearer token and 403 for non-enterprise role", async () => {
+    const noAuthRes = await testWorkflowPost(
       new Request("http://localhost/api/test-workflow", {
         method: "POST",
         headers: { "content-type": "application/json" },
+        body: JSON.stringify(leaveLikeWorkflow),
+      })
+    );
+    expect(noAuthRes.status).toBe(401);
+
+    mockGetUser.mockResolvedValueOnce({
+      data: {
+        user: {
+          id: "user-1",
+          email: "person@northstar.local",
+          app_metadata: { role: "personal" },
+        },
+      },
+      error: null,
+    });
+
+    const forbiddenRes = await testWorkflowPost(
+      new Request("http://localhost/api/test-workflow", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: "Bearer personal-token",
+        },
+        body: JSON.stringify(leaveLikeWorkflow),
+      })
+    );
+    expect(forbiddenRes.status).toBe(403);
+  });
+
+  it("returns 200 with test results for enterprise user and saves nothing to DB tables", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: {
+        user: {
+          id: "ent-1",
+          email: "admin@northstar.local",
+          app_metadata: { role: "enterprise" },
+        },
+      },
+      error: null,
+    });
+
+    const res = await testWorkflowPost(
+      new Request("http://localhost/api/test-workflow", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: "Bearer ent-token",
+        },
         body: JSON.stringify(leaveLikeWorkflow),
       })
     );
@@ -125,14 +176,27 @@ describe("POST /api/test-workflow", () => {
     expect(json.cases).toHaveLength(6);
     expect(json.capped).toBe(false);
     expect(json.unreachedSteps).toEqual([]);
-    expect(mockGetSupabaseServerClient).not.toHaveBeenCalled();
   });
 
   it("returns 400 on invalid workflow definition", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: {
+        user: {
+          id: "ent-1",
+          email: "admin@northstar.local",
+          app_metadata: { role: "enterprise" },
+        },
+      },
+      error: null,
+    });
+
     const res = await testWorkflowPost(
       new Request("http://localhost/api/test-workflow", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          Authorization: "Bearer ent-token",
+        },
         body: JSON.stringify({
           title: "Invalid",
           fields: [],

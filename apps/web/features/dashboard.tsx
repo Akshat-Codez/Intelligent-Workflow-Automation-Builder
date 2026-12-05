@@ -5,7 +5,7 @@ import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Chevr
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { availability, demoToday, projection, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
 
-export type Page = "overview" | "requests" | "calendar" | "simulator" | "policies" | "settings";
+export type Page = "overview" | "requests" | "calendar" | "simulator" | "policies" | "studio" | "settings";
 
 export function Avatar({ name, color = "mint" }: { name: string; color?: string }) {
   return <span className={`avatar ${color}`} aria-hidden="true">{name.split(" ").slice(0, 2).map(part => part[0]).join("")}</span>;

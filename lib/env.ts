@@ -88,3 +88,8 @@ export function getSmtpEnv(): SmtpEnv {
   };
   return cachedSmtpEnv;
 }
+
+export function getOptionalOpenAiKey(): string | null {
+  const raw = process.env.OPENAI_API_KEY?.trim();
+  return raw && raw.length > 0 ? raw : null;
+}

@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
+import { requireEnterprise } from "@/lib/auth";
 import { conflict, internalError, notFound, parseUuidParam } from "@/lib/http";
 import { sendMeetingInvite } from "@/lib/mailer";
 import type { MeetingDraftRecord } from "@/lib/meetings";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireEnterprise(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const { id } = await context.params;
   const parsedId = parseUuidParam(id, "meeting draft id");
   if (!parsedId.ok) {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireEnterprise } from "@/lib/auth";
 import { runWorkflow } from "@/lib/engine";
 import {
   badRequest,
@@ -22,6 +23,11 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireEnterprise(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const { id } = await context.params;
   const parsedId = parseUuidParam(id, "submission id");
   if (!parsedId.ok) {

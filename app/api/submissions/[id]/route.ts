@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
-import { internalError, notFound, parseUuidParam } from "@/lib/http";
+import { requireAuth } from "@/lib/auth";
+import { forbidden, internalError, notFound, parseUuidParam } from "@/lib/http";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const { id } = await context.params;
   const parsedId = parseUuidParam(id, "submission id");
   if (!parsedId.ok) {
@@ -27,6 +33,10 @@ export async function GET(
 
     if (!submission) {
       return notFound("Submission not found");
+    }
+
+    if (!auth.user.isEnterprise && submission.submitted_by !== auth.user.identity) {
+      return forbidden("You can only view your own submissions");
     }
 
     const { data: auditLogs, error: logError } = await supabase

@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { runWorkflow } from "@/lib/engine";
-import { badRequest, internalError, notFound, parseJsonBody } from "@/lib/http";
+import {
+  badRequest,
+  forbidden,
+  internalError,
+  notFound,
+  parseJsonBody,
+} from "@/lib/http";
 import { WorkflowSchema } from "@/lib/schema";
 import {
   resolveStepOutcome,
@@ -13,13 +20,17 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 const CreateSubmissionSchema = z.object({
   workflowId: z.string().uuid(),
   data: z.record(z.unknown()),
-  submittedBy: z.string().trim().min(1).optional(),
 });
 
 const StatusFilterSchema = z.enum(["pending", "approved", "rejected"]);
 const SubmittedByFilterSchema = z.string().trim().min(1);
 
 export async function POST(request: Request) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const body = await parseJsonBody(request);
   if (!body.ok) {
     return body.response;
@@ -72,7 +83,7 @@ export async function POST(request: Request) {
         current_step: outcome.currentStep,
         status: outcome.status,
         has_rejection: false,
-        submitted_by: parsedBody.data.submittedBy ?? null,
+        submitted_by: auth.user.identity,
       })
       .select()
       .single();
@@ -96,6 +107,11 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get("status");
   const submittedByParam = searchParams.get("submitted_by");
@@ -130,8 +146,15 @@ export async function GET(request: Request) {
       query = query.eq("status", statusFilter);
     }
 
-    if (submittedByFilter) {
-      query = query.eq("submitted_by", submittedByFilter);
+    if (auth.user.isEnterprise) {
+      if (submittedByFilter) {
+        query = query.eq("submitted_by", submittedByFilter);
+      }
+    } else {
+      if (submittedByFilter && submittedByFilter !== auth.user.identity) {
+        return forbidden("You can only view your own submissions");
+      }
+      query = query.eq("submitted_by", auth.user.identity);
     }
 
     const { data, error } = await query;
