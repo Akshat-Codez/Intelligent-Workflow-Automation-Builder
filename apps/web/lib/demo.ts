@@ -36,6 +36,10 @@ export function shortDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
 }
 
+export function longDate(date: string) {
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z")).toUpperCase();
+}
+
 export function dayCount(start: string, end: string) {
   let days = 0;
   const date = new Date(start + "T00:00:00Z");

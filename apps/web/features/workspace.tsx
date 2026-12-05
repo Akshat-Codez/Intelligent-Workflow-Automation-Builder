@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, ChevronsUpDown, CircleHelp, ClipboardList, LayoutDashboard, Layers3, Menu, Plus, Settings, X } from "lucide-react";
-import { dayCount, demoRequests, demoToday, leaveTypes, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp, ClipboardList, Info, LayoutDashboard, Layers3, Menu, Plus, Settings, X } from "lucide-react";
+import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
 import { Calendar, Policies, Requests, Simulator } from "./views";
 
@@ -48,7 +48,10 @@ export function Workspace() {
     window.addEventListener("hashchange", sync);
     try {
       setRequests(readStoredRequests());
-      setTheme(localStorage.getItem("leaveos-theme") === "dark" ? "dark" : "light");
+      const savedTheme = localStorage.getItem("leaveos-theme");
+      const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      setTheme(initialTheme);
+      document.documentElement.dataset.theme = initialTheme;
     } catch {
       setStorageError("Saved demo settings could not be loaded. The default workspace is displayed.");
     }
@@ -87,7 +90,15 @@ export function Workspace() {
 
   function changeTheme(next: string) {
     setTheme(next);
+    document.documentElement.dataset.theme = next;
     try { localStorage.setItem("leaveos-theme", next); } catch { setStorageError("The browser could not save your theme preference."); }
+  }
+
+  function decideRequest(id: string, status: "Approved" | "Rejected") {
+    saveRequests(
+      requests.map(request => request.id === id ? { ...request, status } : request),
+      status === "Approved" ? "Request approved." : "Request rejected."
+    );
   }
 
   function simulate(next: Team) { setTeam(next); navigate("simulator"); }
@@ -102,7 +113,7 @@ export function Workspace() {
     {menuOpen && <button className="nav-overlay" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}
     <aside className={`sidebar ${menuOpen ? "is-open" : ""}`}>
       <a className="brand" href="#" onClick={event => { event.preventDefault(); navigate("overview"); }}><span className="brand-mark"><Layers3 size={22} strokeWidth={2.4} /></span><span>Leave<span className="brand-accent">OS</span></span></a>
-      <button className="workspace-picker" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><span className="workspace-mark">N</span><span><strong>Northstar Studio</strong><small>Manager workspace</small></span><ChevronsUpDown size={14} className="workspace-chevron" /></button>
+      <button className="workspace-picker" aria-label="Northstar Studio, Manager workspace — about this workspace" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><span className="workspace-mark">N</span><span><strong>Northstar Studio</strong><small>Manager workspace</small></span><Info size={14} className="workspace-chevron" /></button>
       <nav aria-label="Workspace">
         <div className="nav-label">WORKSPACE</div>
         {nav.map(({ id, label, icon: Icon }) => <a className="nav-item" href={id === "overview" ? "#" : `#${id}`} aria-current={page === id ? "page" : undefined} key={id} onClick={event => { event.preventDefault(); navigate(id); }}>
@@ -121,13 +132,13 @@ export function Workspace() {
         <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
       </header>
       <main className="main-content" id="main-content" tabIndex={-1}>
-        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> THURSDAY, JUNE 25, 2026</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div>
+        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div>
           <button className="button button-primary" onClick={() => setModal({ type: "new" })}><Plus size={18} /> New request</button>
         </div>
         {storageError && <p className="warning-banner" role="alert">{storageError}</p>}
         {!ready ? <div className="card loading" role="status">Loading workspace…</div> : <>
-          {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} />}
-          {page === "requests" && <Requests requests={requests} onOpen={openRequest} />}
+          {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} onDecide={decideRequest} />}
+          {page === "requests" && <Requests requests={requests} onOpen={openRequest} onDecide={decideRequest} />}
           {page === "calendar" && <Calendar requests={requests} />}
           {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
           {page === "policies" && <Policies />}
@@ -143,7 +154,7 @@ export function Workspace() {
           <div className="detail-person"><Avatar name={selected.name} color={selected.color} /><div><strong>{selected.name}</strong><small>{selected.team} · {selected.id}</small></div><Status status={selected.status} /></div>
           <dl className="request-details"><div><dt>Leave type</dt><dd>{selected.type}</dd></div><div><dt>Dates</dt><dd>{shortDate(selected.start)} – {shortDate(selected.end)}</dd></div><div><dt>Working days</dt><dd>{dayCount(selected.start, selected.end)}</dd></div></dl>
           {selected.note && <p className="detail-note">{selected.note}</p>}
-          <div className="dialog-actions">{selected.status === "Pending" && <><button className="button button-white" onClick={() => { simulate(selected.team); setModal(null); }}>Check coverage</button><button className="button button-danger" onClick={() => saveRequests(requests.map(request => request.id === selected.id ? { ...request, status: "Rejected" } : request), "Request rejected.")}>Reject</button><button className="button button-primary" onClick={() => saveRequests(requests.map(request => request.id === selected.id ? { ...request, status: "Approved" } : request), "Request approved.")}>Approve</button></>}</div>
+          <div className="dialog-actions">{selected.status === "Pending" && <><button className="button button-white" onClick={() => { simulate(selected.team); setModal(null); }}>Check coverage</button><button className="button button-danger" onClick={() => decideRequest(selected.id, "Rejected")}>Reject</button><button className="button button-primary" onClick={() => decideRequest(selected.id, "Approved")}>Approve</button></>}</div>
         </div>}
         {modal.type === "notifications" && <div className="dialog-body"><p className="muted">{pending.length ? "These requests are waiting for review." : "You’re all caught up."}</p>{pending.map(request => <button key={request.id} className="notification" onClick={() => openRequest(request)}><Avatar name={request.name} color={request.color} /><span><strong>{request.name}</strong><small>{request.type} · {shortDate(request.start)}</small></span><ArrowRight size={16} /></button>)}</div>}
         {modal.type === "about" && <div className="dialog-body"><p>Northstar Studio is a demo organization with 48 employees across three teams. The dashboard uses a fixed June 2026 snapshot so you can reproduce a staffing scenario.</p><p>Requests and preferences are saved in this browser. Approvals update the demo data and calendar locally.</p></div>}
@@ -175,7 +186,7 @@ function NewRequestForm({ onSubmit, onCancel }: { onSubmit: (request: LeaveReque
     <label>Employee name<input name="name" defaultValue="Alex Morgan" maxLength={80} required /></label>
     <div className="form-row"><label>Team<select name="team" defaultValue="Operations">{teams.map(option => <option key={option}>{option}</option>)}</select></label><label>Leave type<select name="type">{leaveTypes.map(option => <option key={option}>{option}</option>)}</select></label></div>
     <div className="form-row"><label>Start date<input type="date" name="start" min="2026-01-01" max="2027-12-31" value={start} onChange={event => { setStart(event.target.value); if (event.target.value > end) setEnd(event.target.value); }} required /></label><label>End date<input type="date" name="end" min={start || "2026-01-01"} max="2027-12-31" value={end} onChange={event => setEnd(event.target.value)} required /></label></div>
-    <p className="muted form-hint" aria-live="polite">{days} {days === 1 ? "working day" : "working days"} · Monday to Friday</p>
+    <p className="muted form-hint" aria-live="polite">{days === 0 ? "0 working days · Weekend only — pick a weekday" : `${days} ${days === 1 ? "working day" : "working days"} · Monday to Friday`}</p>
     <label>Notes (optional)<textarea name="note" maxLength={400} rows={3} placeholder="Add context for the reviewer" /></label>
     {error && <p className="warning-banner" role="alert">{error}</p>}
     <div className="dialog-actions"><button type="button" className="button button-white" onClick={onCancel}>Cancel</button><button type="submit" className="button button-primary">Submit request</button></div>

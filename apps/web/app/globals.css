@@ -2,7 +2,9 @@
 
 @font-face{font-family:Manrope;src:url("/manrope.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
 :root{font-family:Manrope,Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility}
-body{margin:0}
+body{margin:0;background:#f7f8f4}
+html[data-theme=dark] body{background:#161d19;color-scheme:dark}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .app-shell{
   --canvas:#f7f8f4;--sidebar:#fcfdf9;--surface:#fff;--ink:#172a24;--muted:#5e6d65;--quiet:#6e7b73;
   --line:#e4e9e1;--line-strong:#d8e0d8;--accent:#116143;--accent-hover:#0b5037;--accent-text:#136747;
@@ -137,7 +139,10 @@ tbody tr:hover{background:var(--sidebar)}
 .status.pending{color:var(--amber-ink);background:var(--amber)}
 .status.approved{color:var(--accent-text);background:var(--mint)}
 .status.rejected{color:var(--rose-ink);background:var(--rose)}
-.row-arrow{margin-left:auto;width:28px;height:28px}
+.row-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.row-action-approve:hover{color:var(--accent-text);background:var(--mint)}
+.row-action-reject:hover{color:var(--rose-ink);background:var(--rose)}
+.row-arrow{width:28px;height:28px}
 .view-toolbar{padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .search-field{display:flex;gap:8px;align-items:center;color:var(--muted);padding:7px 10px;border:1px solid var(--line-strong);border-radius:8px}
 .search-field input{min-width:0;width:150px;color:var(--ink)}
@@ -149,6 +154,9 @@ tbody tr:hover{background:var(--sidebar)}
 .coverage-chip{display:inline-flex;border-radius:6px;padding:5px 8px;background:var(--mint);color:var(--accent-text);font-size:11px;font-weight:800;white-space:nowrap}
 .coverage-chip.low{background:var(--amber);color:var(--amber-ink)}
 .sim-grid{display:grid;grid-template-columns:minmax(255px,1fr) minmax(0,1.6fr);align-items:start;gap:17px}
+.sim-chart-wrap{padding:0 12px 10px 8px}
+.sim-chart{height:170px;min-width:0}
+.legend-current{width:16px;border-top:2px dashed var(--blue-ink)}
 .view-body{padding:5px 19px 19px}
 .view-body>.button{justify-self:start}
 .fields{display:grid;gap:13px}
@@ -163,7 +171,8 @@ tbody tr:hover{background:var(--sidebar)}
 .policy-view details,.settings .section-head + .section-head{border-top:1px solid var(--line)}
 .policy-view summary{display:flex;align-items:center;gap:10px;padding:13px 19px;list-style:none}
 .policy-view summary::-webkit-details-marker{display:none}
-.policy-view summary>svg{margin-left:auto;color:var(--muted)}
+.policy-view summary>svg{margin-left:auto;color:var(--muted);transition:transform .18s}
+.policy-view details[open] summary>svg{transform:rotate(180deg)}
 .policy-view details>p{padding:0 19px 16px 64px;color:var(--muted);max-width:75ch}
 .muted{color:var(--muted);font-size:12px}
 .warning-banner{padding:10px 13px;border-radius:8px;background:var(--amber);color:var(--amber-ink);font-size:12px;margin-bottom:12px}
