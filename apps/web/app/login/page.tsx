@@ -5,10 +5,12 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Layers3, Lock } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { LampToggle } from "../../features/lamp-toggle";
-import { BlurSettle, GlyphHeadline } from "../../features/leaveos-motion";
+import { HeroArchitecturalBackdrop } from "../../features/landing-showcase";
+import { AsteriskMark, BlurSettle, GlyphHeadline, useMountedReducedMotion } from "../../features/leaveos-motion";
 import { useThemePreference } from "../../features/use-theme";
 
 export default function LoginPage() {
+  const reduced = useMountedReducedMotion();
   const { theme, mounted, toggleTheme } = useThemePreference();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -60,15 +62,16 @@ export default function LoginPage() {
         </header>
 
         <main className="auth-main">
+          <HeroArchitecturalBackdrop />
           <motion.div
             className="auth-layout"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduced ? undefined : { opacity: 0, y: 10 }}
+            animate={reduced ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           >
             <section className="auth-panel" aria-label="Workspace overview">
               <div>
-                <span className="landing-kicker"><Lock size={13} aria-hidden="true" /> Workspace access</span>
+                <span className="landing-kicker"><Lock size={13} aria-hidden="true" /> Workspace access <AsteriskMark spin className="workspace-header-ast" /></span>
                 <GlyphHeadline text="Sign in to LeaveOS" speedMs={22} />
                 <BlurSettle delay={0.1}>
                   <p>
@@ -77,9 +80,20 @@ export default function LoginPage() {
                 </BlurSettle>
               </div>
               <ul className="auth-list">
-                <li><CheckCircle2 size={16} aria-hidden="true" /> Review and decide pending leave requests</li>
-                <li><CheckCircle2 size={16} aria-hidden="true" /> Monitor team availability against minimum staffing</li>
-                <li><CheckCircle2 size={16} aria-hidden="true" /> Simulate coverage impact before approving</li>
+                {[
+                  "Review and decide pending leave requests",
+                  "Monitor team availability against minimum staffing",
+                  "Simulate coverage impact before approving",
+                ].map((text, idx) => (
+                  <motion.li
+                    key={text}
+                    initial={reduced ? undefined : { opacity: 0, x: -(10 + idx * 8) }}
+                    animate={reduced ? undefined : { opacity: 1, x: 0 }}
+                    transition={{ duration: 0.34, delay: 0.14 + idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <CheckCircle2 size={16} aria-hidden="true" /> {text}
+                  </motion.li>
+                ))}
               </ul>
             </section>
 

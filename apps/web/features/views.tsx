@@ -4,9 +4,11 @@ import { useState } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, RotateCcw, TriangleAlert } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowRight, BookOpen, ChevronDown, RotateCcw, TriangleAlert } from "lucide-react";
 import { availability, coversDate, demoWeeks, scenarios, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
 import { Avatar, RequestTable, Status } from "./dashboard";
+import { AsteriskMark, useMountedReducedMotion } from "./leaveos-motion";
 
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -33,6 +35,7 @@ export function Simulator({ initialTeam, linkedRequest, requests, onReview }: {
   requests: LeaveRequest[];
   onReview: (request: LeaveRequest) => void;
 }) {
+  const reduced = useMountedReducedMotion();
   const [team, setTeam] = useState(initialTeam);
   const [week, setWeek] = useState(() => {
     if (!linkedRequest) return 1;
@@ -111,9 +114,15 @@ export function Simulator({ initialTeam, linkedRequest, requests, onReview }: {
       </div></div>
         <div className="table-wrap"><table className="scenario-table">
           <thead><tr><th scope="col">Date</th><th scope="col">Available headcount</th><th scope="col">Staffing gap</th></tr></thead>
-          <tbody>{comparison.map(({ date, before, after }) => {
+          <tbody>{comparison.map(({ date, before, after }, idx) => {
             const gap = target - after;
-            return <tr key={date}><th scope="row">{shortDate(date)}</th>
+            return <motion.tr
+              key={date}
+              className="table-row-animate"
+              initial={reduced ? undefined : { opacity: 0, x: (idx + 1) * 10 }}
+              animate={reduced ? undefined : { opacity: 1, x: 0 }}
+              transition={{ duration: 0.28, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
+            ><th scope="row">{shortDate(date)}</th>
               <td><div className="coverage-bars" role="img" aria-label={`Current ${before}, projected ${after}, target ${target}`}>
                 <div className="coverage-track" aria-hidden="true">
                   <i className="current-swatch" style={{ width: `${before / scenario.headcount * 100}%` }} />
@@ -123,11 +132,11 @@ export function Simulator({ initialTeam, linkedRequest, requests, onReview }: {
                 <span aria-hidden="true">{before} <ArrowRight size={11} /> {after}</span>
               </div></td>
               <td>{gap > 0 ? <span className="coverage-chip low">{gap} short</span> : <span className="muted">Meets target</span>}</td>
-            </tr>;
+            </motion.tr>;
           })}</tbody>
         </table></div>
         <div className={`scenario-foot ${gapCount ? "has-gap" : ""}`}>
-          {gapCount > 0 && <TriangleAlert size={16} aria-hidden="true" />}
+          {gapCount > 0 ? <TriangleAlert size={16} aria-hidden="true" /> : <AsteriskMark className="word-wall-note-ast" />}
           <p><strong>{gapCount} {gapCount === 1 ? "day" : "days"} below target</strong>
             {gapCount !== priorGaps && ` · ${priorGaps} before applying this scenario`}
             <small>{gapCount ? gaps.map(day => shortDate(day.date)).join(", ") : "All projected days meet the selected staffing target."}</small>
@@ -145,7 +154,13 @@ const policies = [
 ];
 
 export function Policies() {
+  const reduced = useMountedReducedMotion();
   return <section className="card policy-view"><div className="section-head"><div><h2>Sample policies</h2><p>Example guidance for the Northstar Studio demo workspace.</p></div></div>
-    {policies.map(policy => <details key={policy.name}><summary><span className="tile-icon green"><BookOpen size={18} /></span><span><strong>{policy.name}</strong><small>{policy.summary}</small></span><ChevronDown size={16} className="policy-chevron" /></summary><p>{policy.text}</p></details>)}
+    {policies.map((policy, idx) => <motion.details
+      key={policy.name}
+      initial={reduced ? undefined : { opacity: 0, x: (idx + 1) * 12 }}
+      animate={reduced ? undefined : { opacity: 1, x: 0 }}
+      transition={{ duration: 0.3, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+    ><summary><span className="tile-icon green"><BookOpen size={18} /></span><span><strong>{policy.name}</strong><small>{policy.summary}</small></span><ChevronDown size={16} className="policy-chevron" /></summary><p>{policy.text}</p></motion.details>)}
   </section>;
 }

@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, TriangleAlert, Users, X } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { availability, demoToday, projection, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
+import { AsteriskMark, useMountedReducedMotion } from "./leaveos-motion";
 
 export type Page = "overview" | "requests" | "calendar" | "simulator" | "policies" | "settings";
 
@@ -20,10 +21,17 @@ export function Status({ status }: { status: LeaveRequest["status"] }) {
 }
 
 export function RequestTable({ requests, onOpen, onDecide, onClear }: { requests: LeaveRequest[]; onOpen: (request: LeaveRequest) => void; onClear?: () => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
+  const reduced = useMountedReducedMotion();
   if (requests.length === 0) return <EmptyState title="No requests found" description={onClear ? "Try changing your search or status filter." : "New leave requests will appear here."} icon={<ClipboardList />} isCompact actions={onClear && <Button label="Clear filters" size="sm" onClick={onClear} />} />;
   return <div className="table-wrap"><table className="request-table">
     <thead><tr><th scope="col">Employee</th><th scope="col" className="desktop-detail">Leave type</th><th scope="col" className="desktop-detail">Dates</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-    <tbody>{requests.map(request => <tr key={request.id}>
+    <tbody>{requests.map((request, idx) => <motion.tr
+      key={request.id}
+      className="table-row-animate"
+      initial={reduced ? undefined : { opacity: 0, x: Math.min(24, (idx + 1) * 6) }}
+      animate={reduced ? undefined : { opacity: 1, x: 0 }}
+      transition={{ duration: 0.28, delay: Math.min(idx * 0.035, 0.22), ease: [0.22, 1, 0.36, 1] }}
+    >
       <td><button className="person" onClick={() => onOpen(request)}><Avatar name={request.name} color={request.color} /><span><strong>{request.name}</strong><small>{request.team}</small><small className="mobile-detail">{request.type} · {shortDate(request.start)}{request.end !== request.start && ` – ${shortDate(request.end)}`}</small></span></button></td>
       <td className="desktop-detail">{request.type}</td><td className="date-cell desktop-detail">{shortDate(request.start)}{request.end !== request.start && ` – ${shortDate(request.end)}`}</td>
       <td><Status status={request.status} /></td><td><div className="row-actions">
@@ -33,11 +41,12 @@ export function RequestTable({ requests, onOpen, onDecide, onClear }: { requests
         </>}
         <button className="icon-button row-arrow" aria-label={`Review request from ${request.name}`} onClick={() => onOpen(request)}><ArrowRight size={16} /></button>
       </div></td>
-    </tr>)}</tbody>
+    </motion.tr>)}</tbody>
   </table></div>;
 }
 
 export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: { requests: LeaveRequest[]; navigate: (page: Page) => void; onOpen: (request: LeaveRequest) => void; onSimulate: (team: Team) => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
+  const reduced = useMountedReducedMotion();
   const today = projection(demoToday, requests);
   const yesterday = projection("2026-06-24", requests);
   const difference = today - yesterday;
@@ -57,7 +66,14 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
     availability(team, date, requests) - requests.filter(request => request.team === team && request.status === "Pending" && request.start <= date && request.end >= date).length < scenarios[team].minimum));
   return <>
     <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, badge, detail, icon: Icon, tone, change: Change }, index) =>
-      <motion.article className="card metric" key={name} initial={{ opacity: 0, y: 12, rotate: (index - 1.5) * 1.4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.28, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.article
+        className="card metric"
+        key={name}
+        initial={reduced ? undefined : { opacity: 0, y: 12, rotate: (index - 1.5) * 1.4 }}
+        animate={reduced ? undefined : { opacity: 1, y: 0, rotate: 0 }}
+        whileHover={reduced ? undefined : { y: -3, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
+        transition={{ duration: 0.28, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={17} strokeWidth={1.8} /></span><span>{name}</span><span className={`metric-pill ${tone}`}>{badge}</span></div>
         <div className="metric-value">{value}{unit && <span>{unit}</span>}</div>
         <div className={`metric-caption ${Change ? difference > 0 ? "positive" : "negative" : ""}`}>{Change && <Change size={14} />}{detail}</div>
@@ -65,7 +81,7 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
     <div className="dashboard-grid">
       <CapacityChart requests={requests} />
       <section className="card insights">
-        <div className="insights-head"><div className="section-label"><span className="live-dot" /> Coverage watch</div><h2>Needs attention</h2><p>Staffing signals for 22–26 June.</p></div>
+        <div className="insights-head"><div className="section-label"><AsteriskMark spin className="workspace-header-ast" /> Coverage watch</div><h2>Needs attention</h2><p>Staffing signals for 22–26 June.</p></div>
         <div className="team-bars" aria-label="Today's team availability">
           {teams.map(team => {
             const count = availability(team, demoToday, requests);

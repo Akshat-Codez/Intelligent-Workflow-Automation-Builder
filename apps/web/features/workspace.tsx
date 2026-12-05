@@ -9,7 +9,7 @@ import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, Circl
 import { availability, coversDate, dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
 import { LampToggle } from "./lamp-toggle";
-import { BlurSettle, GlyphHeadline } from "./leaveos-motion";
+import { AsteriskMark, BlurSettle, GlyphHeadline } from "./leaveos-motion";
 import { useThemePreference } from "./use-theme";
 import { Calendar } from "./calendar";
 import { Policies, Requests, Simulator } from "./views";
@@ -151,7 +151,7 @@ export function Workspace({ workspaceName, onSwitch }: { workspaceName: string; 
         <div className="topbar-actions"><button className="button switch-workspace" onClick={onSwitch}>Switch workspace</button><span className="demo-badge"><i /> Demo data</span><LampToggle theme={theme} onToggle={toggleTheme} /><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
       </header>
       <main className="main-content" id="main-content" tabIndex={-1}>
-        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)}</div><GlyphHeadline key={page} text={meta.title} speedMs={16} /><BlurSettle key={`${page}-sub`} delay={0.06}><p>{meta.subtitle}</p></BlurSettle></div>
+        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)} <AsteriskMark spin className="workspace-header-ast" /></div><GlyphHeadline key={page} text={meta.title} speedMs={16} /><BlurSettle key={`${page}-sub`} delay={0.06}><p>{meta.subtitle}</p></BlurSettle></div>
           <button className="button button-primary" onClick={() => setModal({ type: "new" })}><Plus size={18} /> New request</button>
         </div>
         {(storageError || themeStorageError) && <p className="warning-banner" role="alert">{storageError || themeStorageError}</p>}

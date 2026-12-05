@@ -12,10 +12,22 @@ import {
   InteractiveCoverageDemo,
   LandingFaqSection,
   LandingScrollProgress,
+  OperationalLedgerSection,
+  OverlapMatrixSection,
   ProblemEditorialSection,
+  StaircaseScheduleBand,
   WorkflowScrollSection,
 } from "./landing-showcase";
-import { BlurSettle, CapabilityFan, GlyphHeadline } from "./leaveos-motion";
+import {
+  AsteriskMark,
+  BlurSettle,
+  CapabilityFan,
+  ExhaleWordmark,
+  GlyphHeadline,
+  MarqueeBand,
+  SteppedHeading,
+  type MarqueeItem,
+} from "./leaveos-motion";
 import { useThemePreference } from "./use-theme";
 import { availability, demoRequests, demoToday, projection, scenarios, teams } from "../lib/demo";
 
@@ -53,6 +65,13 @@ const capabilities = [
     tone: "lavender",
   },
 ] as const;
+
+const marqueeSignals: readonly MarqueeItem[] = [
+  { quote: "“23 Jun design overlap caught before approval.”", meta: "8 / 12 projected" },
+  { quote: "“48 staff across 3 teams tracked deterministically.”", meta: "June 2026 model" },
+  { quote: "“Operations gap flagged on 25 Jun automatically.”", meta: "min 9 required" },
+  { quote: "“Instant calendar sync across browser views.”", meta: "Reversible demo" },
+];
 
 type PreviewDate = "2026-06-18" | "2026-06-23" | "2026-06-25";
 
@@ -100,7 +119,11 @@ export function LandingPageView() {
             <div className="public-container landing-hero-frame">
               <div className="landing-hero">
                 <div className="hero-editorial-col">
-                  <span className="landing-kicker"><ShieldCheck size={14} aria-hidden="true" /> Workforce operations · Northstar Studio</span>
+                  <span className="landing-kicker">
+                    <ShieldCheck size={14} aria-hidden="true" />
+                    Workforce operations · Northstar Studio
+                    <AsteriskMark spin className="workspace-header-ast" />
+                  </span>
                   <GlyphHeadline
                     text="Intelligent absence. Seamless operations."
                     speedMs={20}
@@ -205,17 +228,21 @@ export function LandingPageView() {
                 </motion.aside>
               </div>
 
-              <div className="hero-telemetry-strip" aria-label="Workspace architecture summary">
-                <div><span>01</span> Deterministic coverage engine</div>
-                <div><span>02</span> 48-person June 2026 model</div>
-                <div><span>03</span> Human-in-the-loop approvals</div>
-                <div><span>04</span> Ivory &amp; Obsidian Champagne</div>
+              <div className="hero-telemetry-ledger" aria-label="Workspace architecture summary">
+                <div className="hero-telemetry-cell"><span>01</span> Deterministic coverage engine</div>
+                <div className="hero-telemetry-cell"><span>02</span> 48-person June 2026 model</div>
+                <div className="hero-telemetry-cell"><span>03</span> Human-in-the-loop approvals</div>
+                <div className="hero-telemetry-cell"><span>04</span> Ivory &amp; Obsidian Champagne</div>
               </div>
             </div>
           </section>
 
+          <MarqueeBand items={marqueeSignals} />
+
           <ProblemEditorialSection />
+          <OverlapMatrixSection />
           <InteractiveCoverageDemo />
+          <OperationalLedgerSection />
           <WorkflowScrollSection />
 
           <section id="capabilities" className="landing-section">
@@ -226,7 +253,7 @@ export function LandingPageView() {
                     <span className="chapter-num">04</span>
                     <span>Workspace capabilities</span>
                   </div>
-                  <h2>Built for day-to-day staffing decisions</h2>
+                  <SteppedHeading lines={["Built for day-to-day", "staffing decisions"]} as="h2" accentLast />
                   <p>Every view in the LeaveOS workspace operates on the same team roster, leave requests, and minimum coverage targets.</p>
                 </BlurSettle>
               </div>
@@ -234,6 +261,7 @@ export function LandingPageView() {
             </div>
           </section>
 
+          <StaircaseScheduleBand />
           <CredibilitySection />
           <LandingFaqSection />
 
@@ -259,13 +287,38 @@ export function LandingPageView() {
         </main>
 
         <footer className="public-footer">
-          <div className="public-container public-footer-inner">
-            <span>LeaveOS · Northstar Studio demo workspace</span>
-            <div className="public-footer-links">
-              <Link href="/workspace">Workspace</Link>
-              <Link href="/workspace#requests">Leave requests</Link>
-              <Link href="/workspace#simulator">Workforce twin</Link>
-              <Link href="/login">Sign in</Link>
+          <div className="public-container">
+            <ExhaleWordmark text="LeaveOS" />
+            <div className="footer-ledger-cols">
+              <div className="footer-ledger-col">
+                <h3>Studio model</h3>
+                <span>Northstar Studio · 48 staff</span>
+                <span>June 2026 operational snapshot</span>
+              </div>
+              <div className="footer-ledger-col">
+                <h3>Workspace</h3>
+                <Link href="/workspace">Overview dashboard</Link>
+                <Link href="/workspace#requests">Leave requests</Link>
+              </div>
+              <div className="footer-ledger-col">
+                <h3>Simulation</h3>
+                <Link href="/workspace#simulator">Workforce twin</Link>
+                <Link href="/workspace#calendar">Team calendar</Link>
+              </div>
+              <div className="footer-ledger-col">
+                <h3>Access</h3>
+                <Link href="/login">Sign in</Link>
+                <Link href="/workspace#policies">Policy library</Link>
+              </div>
+            </div>
+            <div className="public-footer-inner">
+              <span>LeaveOS · Northstar Studio demo workspace</span>
+              <div className="public-footer-links">
+                <Link href="/workspace">Workspace</Link>
+                <Link href="/workspace#requests">Leave requests</Link>
+                <Link href="/workspace#simulator">Workforce twin</Link>
+                <Link href="/login">Sign in</Link>
+              </div>
             </div>
           </div>
         </footer>

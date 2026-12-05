@@ -14,7 +14,17 @@ import {
   workDates,
   type Team,
 } from "../lib/demo";
-import { useMountedReducedMotion } from "./leaveos-motion";
+import {
+  AsteriskMark,
+  InteractiveLedger,
+  JaggedWord,
+  StaircaseRow,
+  SteppedHeading,
+  WordFlipWall,
+  useMountedReducedMotion,
+  type FlipCellItem,
+  type LedgerRowItem,
+} from "./leaveos-motion";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
@@ -192,41 +202,50 @@ export function ProblemEditorialSection() {
 
   return (
     <section id="problem" className="landing-section editorial-band">
-      <div className="public-container editorial-split">
-        <motion.div
-          className="editorial-copy"
-          initial={reduced ? undefined : { opacity: 0, y: 18 }}
-          whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
-        >
-          <div className="chapter-kicker">
-            <span className="chapter-num">01</span>
-            <span>The blind spot</span>
-          </div>
-          <h2 className="editorial-heading">
-            Leave requests arrive one by one. <em>Staffing risk</em> compounds across teams.
-          </h2>
-          <p className="editorial-body">
-            When an individual approval is made without checking overlapping absences, a single 3-day trip
-            can drop a 12-person discipline below its minimum operating threshold. LeaveOS puts the
-            projection beside every decision.
-          </p>
-          <dl className="editorial-facts">
-            <div>
-              <dt>Snapshot roster</dt>
-              <dd>48 staff · 3 teams</dd>
+      <div className="public-container">
+        <JaggedWord word="Clarity" />
+        <div className="editorial-split">
+          <motion.div
+            className="editorial-copy"
+            initial={reduced ? undefined : { opacity: 0, y: 18 }}
+            whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
+          >
+            <div className="chapter-kicker">
+              <span className="chapter-num">01</span>
+              <span>The blind spot</span>
             </div>
-            <div>
-              <dt>Workweek window</dt>
-              <dd>15–26 June 2026</dd>
-            </div>
-            <div>
-              <dt>Decision rule</dt>
-              <dd>Deterministic headcount</dd>
-            </div>
-          </dl>
-        </motion.div>
+            <SteppedHeading
+              lines={["Requests arrive singly.", "Risk compounds fast."]}
+              as="h2"
+              accentLast
+            />
+            <p className="editorial-body">
+              When an individual approval is made without checking overlapping absences, a single 3-day trip
+              can drop a 12-person discipline below its minimum operating threshold. LeaveOS puts the
+              projection beside every decision.
+            </p>
+            <ul className="ruled-list">
+              <li><span>Product Design threshold</span><span>9 / 12 minimum</span></li>
+              <li><span>Engineering threshold</span><span>18 / 24 minimum</span></li>
+              <li><span>Operations threshold</span><span>9 / 12 minimum</span></li>
+            </ul>
+            <dl className="editorial-facts">
+              <div>
+                <dt>Snapshot roster</dt>
+                <dd>48 staff · 3 teams</dd>
+              </div>
+              <div>
+                <dt>Workweek window</dt>
+                <dd>15–26 June 2026</dd>
+              </div>
+              <div>
+                <dt>Decision rule</dt>
+                <dd>Deterministic headcount</dd>
+              </div>
+            </dl>
+          </motion.div>
 
         <div className="editorial-diagram-card" aria-label="Diagram showing how overlapping leave crosses minimum staffing thresholds">
           <div className="diagram-header">
@@ -361,6 +380,7 @@ export function ProblemEditorialSection() {
             <span><i className="diag-line diag-target" /> Minimum target</span>
           </div>
         </div>
+        </div>
       </div>
     </section>
   );
@@ -437,7 +457,7 @@ export function InteractiveCoverageDemo() {
               <span className="chapter-num">02</span>
               <span>Interactive demonstration · Northstar Studio data</span>
             </div>
-            <h2 className="editorial-heading">Test pending leave against live staffing targets</h2>
+            <SteppedHeading lines={["Test pending leave against", "live staffing targets"]} as="h2" accentLast />
             <p className="editorial-body">
               Select a team, toggle pending requests, and adjust the minimum staffing floor. All
               calculations use the same deterministic schedule math as the workspace twin.
@@ -814,9 +834,13 @@ export function LandingFaqSection() {
             <span className="chapter-num">06</span>
             <span>Questions</span>
           </div>
-          <h2 className="editorial-heading">How the workspace behaves</h2>
+          <SteppedHeading lines={["Fair", "questions"]} as="h2" accentLast />
           <p className="editorial-body">
             Clear details on the Northstar Studio demo model, persistence, and theme architecture.
+          </p>
+          <p className="word-wall-note">
+            <AsteriskMark className="word-wall-note-ast" tickOnView />
+            <span>Interactive workspace decisions save locally in your browser with one-click reset.</span>
           </p>
         </div>
 
@@ -854,6 +878,124 @@ export function LandingFaqSection() {
             );
           })}
         </div>
+      </div>
+    </section>
+  );
+}
+
+const overlapMatrixCells: readonly FlipCellItem[] = [
+  { front: "unseen", back: "Product Design" },
+  { front: "unseen", back: "9 / 12 target", emphasis: "ok" },
+  { front: "unseen", back: "23 Jun · 8/12", emphasis: "low" },
+  { front: "unseen", back: "Engineering" },
+  { front: "unseen", back: "18 / 24 target", emphasis: "ok" },
+  { front: "unseen", back: "Operations" },
+  { front: "unseen", back: "9 / 12 floor", emphasis: "ok" },
+  { front: "unseen", back: "8 / 12 today", emphasis: "low" },
+  { front: "unseen", back: "48 headcount" },
+  { front: "unseen", back: "10 workdays" },
+  { front: "unseen", back: "Zero AI guesswork" },
+  { front: "unseen", back: "Weekday bounds", emphasis: "ok" },
+  { front: "unseen", back: "Priya · 23–25 Jun" },
+  { front: "unseen", back: "Elena · 25–26 Jun" },
+  { front: "unseen", back: "Marcus · 25 Jun" },
+  { front: "unseen", back: "1-click decision", emphasis: "ok" },
+  { front: "unseen", back: "Live diff line" },
+  { front: "unseen", back: "Reversible state" },
+  { front: "unseen", back: "Calendar sync" },
+  { front: "unseen", back: "Gap warnings", emphasis: "low" },
+  { front: "unseen", back: "Policy library" },
+  { front: "unseen", back: "Ivory Champagne" },
+  { front: "unseen", back: "Obsidian Dark" },
+  { front: "unseen", back: "Local storage", emphasis: "ok" },
+];
+
+/**
+ * SENTI-inspired Struck Giant Word + 24-cell diagonal flip matrix showcase.
+ */
+export function OverlapMatrixSection() {
+  return (
+    <section id="signals" className="word-wall-band">
+      <div className="public-container">
+        <WordFlipWall
+          struckWord="Overlap"
+          subtitleLines={["is not", "a surprise."]}
+          note="Every team target, pending overlap, and weekday count resolves deterministically before an approval commits to the calendar."
+          cells={overlapMatrixCells}
+        />
+      </div>
+    </section>
+  );
+}
+
+const operationalLedgerRows: readonly LedgerRowItem[] = [
+  { code: "01", title: "Intake", detail: "Validate Monday–Friday weekday bounds across 1–260 workdays automatically.", metric: "Instant validation" },
+  { code: "02", title: "Baseline", detail: "Snapshot active availability across 48 staff and 3 functional teams.", metric: "48 total roster" },
+  { code: "03", title: "Twin check", detail: "Test pending requests against minimum staffing thresholds without altering state.", metric: "Non-destructive" },
+  { code: "04", title: "Signal flag", detail: "Highlight dates dropping below 9 (Design/Ops) or 18 (Engineering) headcount.", metric: "Risk isolation" },
+  { code: "05", title: "Approval", detail: "Record manager decision in one action with instant badge and table sync.", metric: "Human authority" },
+  { code: "06", title: "Calendar", detail: "Persist updates locally across overview charts, team matrix, and mobile views.", metric: "Reversible reset" },
+];
+
+/**
+ * SENTI-inspired 25/75 Numbered Ledger with moving dark highlight bar across workflow rows.
+ */
+export function OperationalLedgerSection() {
+  return (
+    <section id="ledger" className="ledger-section">
+      <InteractiveLedger
+        numeral="02."
+        subtitleLines={["Six stages,", "one deterministic", "ledger"]}
+        lead="Hover, focus, or scroll row by row to trace how a single request flows through the LeaveOS coverage engine."
+        rows={operationalLedgerRows}
+        footerNote="Full June 2026 model · 48 staff · 3 teams"
+        footerAction={
+          <Link className="button button-primary" href="/workspace">
+            Inspect live ledger <ArrowRight size={15} />
+          </Link>
+        }
+      />
+    </section>
+  );
+}
+
+/**
+ * Staircase-offset upcoming June 2026 staffing checkpoints inspired by SENTI `#live`.
+ */
+export function StaircaseScheduleBand() {
+  const checkpoints = [
+    { date: "22 Jun", title: "Engineering steady at target floor", meta: "18 / 24 available · 0 risk", href: "/workspace#calendar" },
+    { date: "23 Jun", title: "Product Design pending overlap", meta: "Drops to 8 / 12 if approved · target 9", href: "/workspace#simulator" },
+    { date: "25 Jun", title: "Operations below minimum floor", meta: "8 / 12 available today · watch active", href: "/workspace#requests" },
+    { date: "26 Jun", title: "Full roster recovery window", meta: "All teams return above target threshold", href: "/workspace#calendar" },
+  ];
+
+  return (
+    <section className="landing-section">
+      <div className="public-container">
+        <div className="editorial-section-top">
+          <div>
+            <div className="chapter-kicker">
+              <span className="chapter-num">04b</span>
+              <span>Workweek schedule telemetry</span>
+            </div>
+            <SteppedHeading lines={["Next across", "June 2026"]} as="h2" accentLast />
+          </div>
+          <Link className="button button-white" href="/workspace#calendar">
+            Open team calendar <ArrowRight size={15} />
+          </Link>
+        </div>
+
+        <ol className="staircase-list" aria-label="Upcoming June 2026 checkpoints">
+          {checkpoints.map((item, idx) => (
+            <StaircaseRow key={item.date} index={idx} className="ledger-row">
+              <span className="ledger-row-code">{item.date}</span>
+              <strong className="ledger-row-title">{item.title}</strong>
+              <span className="ledger-row-detail">{item.meta}</span>
+              <Link className="text-button" href={item.href}>Inspect</Link>
+            </StaircaseRow>
+          ))}
+        </ol>
       </div>
     </section>
   );
