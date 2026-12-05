@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
     root: configDir,
   },
   async rewrites() {
+    // On Vercel, top-level vercel.json rewrites /api/(.*) to the "app" service.
+    // Locally (without Vercel), forward /api/* to the root backend server.
+    if (process.env.VERCEL) {
+      return [];
+    }
     return [
       {
         source: "/api/:path*",
