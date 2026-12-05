@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+
+test("reviews a request and updates staffing and saved state", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Workforce overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Operations below target" })).toBeVisible();
+  await page.getByRole("button", { name: "Review request from Priya Sharma" }).click();
+  await expect(page.getByRole("dialog")).toContainText("3");
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Request approved.");
+  await page.getByRole("link", { name: "Team calendar" }).click();
+  const design = page.getByRole("row", { name: /Product Design/ });
+  await expect(design.getByLabel("8 of 12 available, below target")).toBeVisible();
+  await page.reload();
+  await expect(design.getByLabel("8 of 12 available, below target")).toBeVisible();
+  await page.getByRole("link", { name: /Leave requests/ }).click();
+  await page.getByRole("button", { name: "Approved", exact: true }).click();
+  await expect(page.getByRole("row", { name: /Priya Sharma/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Marcus Chen/ })).toHaveCount(0);
+});
+
+test("creates, searches, and rejects a request", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Workforce availability" })).toBeVisible();
+  await page.getByRole("button", { name: "New request" }).click();
+  await page.getByLabel("Employee name").fill("Jamie Park");
+  await page.getByLabel("Start date").fill("2026-06-27");
+  await page.getByRole("button", { name: "Submit request" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("1–260 working days");
+  await page.getByLabel("End date").fill("2026-06-29");
+  await page.getByRole("button", { name: "Submit request" }).click();
+  await expect(page.getByRole("status")).toHaveText("Leave request submitted.");
+  await page.getByRole("button", { name: "View all requests" }).click();
+  await page.getByRole("textbox", { name: "Search requests" }).fill("Jamie Park");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Review request from Jamie Park" }).click();
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(page.getByRole("row", { name: /Jamie Park/ })).toContainText("Rejected");
+});
+
+test("compares a pending request without changing its status", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Run a scenario" }).click();
+  await expect(page.getByRole("heading", { name: "Workforce twin" })).toBeVisible();
+  await expect(page.getByText("0 days below target")).toBeVisible();
+  await page.getByRole("checkbox", { name: /Priya Sharma/ }).check();
+  await expect(page.getByText("1 day below target")).toBeVisible();
+  await page.getByRole("button", { name: "Reset scenario" }).click();
+  await expect(page.getByText("0 days below target")).toBeVisible();
+  await page.getByRole("link", { name: /Leave requests/ }).click();
+  await expect(page.getByRole("row", { name: /Priya Sharma/ })).toContainText("Pending review");
+});
+
+test("fits a mobile viewport, filters the chart, and keeps theme settings", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Filter workforce chart by team" }).selectOption("Engineering");
+  await page.getByRole("button", { name: "Last week" }).click();
+  await expect(page.getByRole("img", { name: /Engineering availability, last week: 15 Jun/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await page.reload();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "New request" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("opens notifications and sample policies, then restores demo requests", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Notifications/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Priya Sharma/ }).click();
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Request rejected.");
+  await page.getByRole("link", { name: "Policy library" }).click();
+  await page.getByText("Staffing coverage", { exact: true }).click();
+  await expect(page.getByText(/The demo staffing targets are/)).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await page.getByRole("button", { name: "Reset requests" }).click();
+  await expect(page.getByRole("status")).toHaveText("Demo requests restored.");
+  await page.getByRole("link", { name: /Leave requests/ }).click();
+  await expect(page.getByRole("row", { name: /Priya Sharma/ })).toContainText("Pending review");
+});
