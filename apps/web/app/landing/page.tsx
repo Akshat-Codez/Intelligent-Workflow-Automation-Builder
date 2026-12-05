@@ -1,9 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowRight, BookOpen, CalendarDays, ClipboardList, Layers3, ShieldCheck } from "lucide-react";
+import { Activity, ArrowDown, ArrowRight, BookOpen, CalendarDays, ClipboardList, Layers3, ShieldCheck } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { LampToggle } from "../../features/lamp-toggle";
+import {
+  CredibilitySection,
+  InteractiveCoverageDemo,
+  LandingFaqSection,
+  LandingScrollProgress,
+  ProblemEditorialSection,
+  WorkflowScrollSection,
+} from "../../features/landing-showcase";
 import { BlurSettle, CapabilityFan, GlyphHeadline } from "../../features/leaveos-motion";
 import { useThemePreference } from "../../features/use-theme";
 import { availability, demoRequests, demoToday, projection, scenarios, teams } from "../../lib/demo";
@@ -45,7 +54,8 @@ const capabilities = [
 
 export default function LandingPage() {
   const { theme, mounted, toggleTheme } = useThemePreference();
-  const availableToday = projection(demoToday, demoRequests);
+  const [previewDate, setPreviewDate] = useState<"2026-06-25" | "2026-06-23">(demoToday);
+  const availableOnPreview = projection(previewDate, demoRequests);
   const pendingCount = demoRequests.filter(r => r.status === "Pending").length;
 
   return (
@@ -59,9 +69,11 @@ export default function LandingPage() {
               <span>Leave<span className="brand-accent">OS</span></span>
             </Link>
             <nav className="public-nav" aria-label="Landing navigation">
-              <a href="#preview">Coverage preview</a>
+              <a href="#problem">Overview</a>
+              <a href="#interactive-demo">Interactive twin</a>
+              <a href="#workflow">Workflow</a>
               <a href="#capabilities">Capabilities</a>
-              <Link href="/">Workspace</Link>
+              <a href="#faq">FAQ</a>
             </nav>
             <div className="public-actions">
               <LampToggle theme={theme} onToggle={toggleTheme} />
@@ -69,98 +81,155 @@ export default function LandingPage() {
               <Link className="button button-primary" href="/">Open workspace <ArrowRight size={15} /></Link>
             </div>
           </div>
+          <LandingScrollProgress />
         </header>
 
         <main id="landing-main">
-          <section className="public-container landing-hero">
-            <div>
-              <span className="landing-kicker"><ShieldCheck size={14} aria-hidden="true" /> Workforce operations</span>
-              <GlyphHeadline text="Intelligent absence. Seamless operations." speedMs={20} />
-              <BlurSettle delay={0.14}>
-                <p className="landing-lead">
-                  LeaveOS connects employee leave requests directly with team staffing targets so managers can spot coverage gaps before approving time off.
-                </p>
-              </BlurSettle>
-              <BlurSettle delay={0.2}>
-                <div className="landing-cta">
-                  <Link className="button button-primary" href="/">Open demo workspace <ArrowRight size={16} /></Link>
-                  <Link className="button button-white" href="/login">Sign in</Link>
-                </div>
-              </BlurSettle>
-            </div>
+          <section className="landing-hero-stage">
+            <div className="hero-architectural-grid" aria-hidden="true" />
+            <div className="public-container landing-hero">
+              <div>
+                <span className="landing-kicker"><ShieldCheck size={14} aria-hidden="true" /> Workforce operations</span>
+                <GlyphHeadline text="Intelligent absence. Seamless operations." speedMs={20} />
+                <BlurSettle delay={0.14}>
+                  <p className="landing-lead">
+                    LeaveOS connects employee leave requests directly with team staffing targets so managers can spot coverage gaps before approving time off.
+                  </p>
+                </BlurSettle>
+                <BlurSettle delay={0.2}>
+                  <div className="landing-cta">
+                    <Link className="button button-primary" href="/">Open demo workspace <ArrowRight size={16} /></Link>
+                    <Link className="button button-white" href="/login">Sign in</Link>
+                  </div>
+                  <a href="#problem" className="hero-scroll-cue">
+                    <span>Explore the coverage workflow</span>
+                    <ArrowDown size={14} aria-hidden="true" />
+                  </a>
+                </BlurSettle>
+              </div>
 
-            <motion.aside
-              id="preview"
-              className="landing-preview"
-              aria-label="Sample workforce coverage preview"
-              initial={{ opacity: 0, y: 14, rotate: 1.5 }}
-              animate={{ opacity: 1, y: 0, rotate: 0 }}
-              transition={{ duration: 0.36, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="preview-head">
-                <div>
-                  <strong>Northstar Studio coverage</strong>
-                  <div className="muted">25 June 2026 snapshot</div>
-                </div>
-                <motion.span
-                  className="status-sticker"
-                  initial={{ opacity: 0, scale: 0.7, rotate: -10 }}
-                  animate={{ opacity: 1, scale: 1, rotate: -2 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.35 }}
-                >
-                  Sample demo data
-                </motion.span>
-              </div>
-              <div className="preview-metrics">
-                <div className="preview-stat">
-                  <small>Available today</small>
-                  <strong>{availableToday} / 48</strong>
-                </div>
-                <div className="preview-stat">
-                  <small>Pending review</small>
-                  <strong>{pendingCount}</strong>
-                </div>
-                <div className="preview-stat">
-                  <small>Teams tracked</small>
-                  <strong>{teams.length}</strong>
-                </div>
-              </div>
-              <div className="team-bars">
-                {teams.map((team, index) => {
-                  const count = availability(team, demoToday, demoRequests);
-                  const { headcount, minimum } = scenarios[team];
-                  const state = count < minimum ? "low" : count === minimum ? "near" : "";
-                  return (
-                    <div className="team-bar-row" key={team}>
-                      <div className="team-bar-meta">
-                        <strong>{team}</strong>
-                        <span>{state === "low" ? "Below target · " : state === "near" ? "At target · " : ""}{count}/{headcount} (min {minimum})</span>
-                      </div>
-                      <div className="team-bar-track">
-                        <motion.span
-                          className={`team-bar-fill ${state}`}
-                          style={{ width: `${Math.round(count / headcount * 100)}%` }}
-                          initial={{ scaleX: 0 }}
-                          animate={{ scaleX: 1 }}
-                          transition={{ duration: 0.45, delay: 0.18 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
-                        />
-                      </div>
+              <motion.aside
+                id="preview"
+                className="landing-preview"
+                aria-label="Sample workforce coverage preview"
+                initial={{ opacity: 0, y: 14, rotate: 1.5 }}
+                animate={{ opacity: 1, y: 0, rotate: 0 }}
+                transition={{ duration: 0.36, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="preview-head">
+                  <div>
+                    <strong>Northstar Studio coverage</strong>
+                    <div className="muted">{previewDate === "2026-06-25" ? "25 June 2026 snapshot" : "23 June 2026 coverage gap"}</div>
+                  </div>
+                  <div className="preview-head-right">
+                    <div className="segmented" aria-label="Preview snapshot date">
+                      <button
+                        type="button"
+                        aria-pressed={previewDate === "2026-06-23"}
+                        onClick={() => setPreviewDate("2026-06-23")}
+                      >
+                        23 Jun
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={previewDate === "2026-06-25"}
+                        onClick={() => setPreviewDate("2026-06-25")}
+                      >
+                        25 Jun
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            </motion.aside>
+                    <motion.span
+                      className="status-sticker"
+                      initial={{ opacity: 0, scale: 0.7, rotate: -10 }}
+                      animate={{ opacity: 1, scale: 1, rotate: -2 }}
+                      transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.35 }}
+                    >
+                      Sample demo data
+                    </motion.span>
+                  </div>
+                </div>
+                <div className="preview-metrics">
+                  <div className="preview-stat">
+                    <small>Available ({previewDate === "2026-06-25" ? "25 Jun" : "23 Jun"})</small>
+                    <strong>{availableOnPreview} / 48</strong>
+                  </div>
+                  <div className="preview-stat">
+                    <small>Pending review</small>
+                    <strong>{pendingCount}</strong>
+                  </div>
+                  <div className="preview-stat">
+                    <small>Teams tracked</small>
+                    <strong>{teams.length}</strong>
+                  </div>
+                </div>
+                <div className="team-bars">
+                  {teams.map((team, index) => {
+                    const count = availability(team, previewDate, demoRequests);
+                    const { headcount, minimum } = scenarios[team];
+                    const state = count < minimum ? "low" : count === minimum ? "near" : "";
+                    return (
+                      <div className="team-bar-row" key={team}>
+                        <div className="team-bar-meta">
+                          <strong>{team}</strong>
+                          <span>{state === "low" ? "Below target · " : state === "near" ? "At target · " : ""}{count}/{headcount} (min {minimum})</span>
+                        </div>
+                        <div className="team-bar-track">
+                          <motion.span
+                            className={`team-bar-fill ${state}`}
+                            style={{ width: `${Math.round(count / headcount * 100)}%` }}
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: 1 }}
+                            transition={{ duration: 0.45, delay: 0.18 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </motion.aside>
+            </div>
           </section>
+
+          <ProblemEditorialSection />
+          <InteractiveCoverageDemo />
+          <WorkflowScrollSection />
 
           <section id="capabilities" className="landing-section">
             <div className="public-container">
               <div className="landing-section-head">
                 <BlurSettle>
+                  <div className="chapter-kicker">
+                    <span className="chapter-num">04</span>
+                    <span>Workspace capabilities</span>
+                  </div>
                   <h2>Built for day-to-day staffing decisions</h2>
                   <p>Every view in the LeaveOS workspace operates on the same team roster, leave requests, and minimum coverage targets.</p>
                 </BlurSettle>
               </div>
               <CapabilityFan items={capabilities} />
+            </div>
+          </section>
+
+          <CredibilitySection />
+          <LandingFaqSection />
+
+          <section className="landing-section cta-band">
+            <div className="public-container cta-card">
+              <div>
+                <div className="chapter-kicker">
+                  <span className="chapter-num">07</span>
+                  <span>Ready to explore</span>
+                </div>
+                <h2 className="editorial-heading">Inspect leave requests with full staffing context.</h2>
+                <p className="editorial-body">
+                  Step into the Northstar Studio demo workspace to approve requests, inspect the team
+                  calendar, and test scenarios in the Workforce Twin.
+                </p>
+              </div>
+              <div className="landing-cta">
+                <Link className="button button-primary" href="/">Open demo workspace <ArrowRight size={16} /></Link>
+                <Link className="button button-white" href="/login">Sign in</Link>
+              </div>
             </div>
           </section>
         </main>

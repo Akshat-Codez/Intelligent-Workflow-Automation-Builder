@@ -115,3 +115,34 @@ test("applies Obsidian & Champagne dark mode across workspace, landing, and logi
   await page.reload();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
 });
+
+test("interactive landing showcase works in both themes and stays responsive", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/landing");
+
+  // Hero date snapshot toggle
+  await page.getByRole("button", { name: "23 Jun", exact: true }).click();
+  await expect(page.locator("#preview")).toContainText("23 June 2026 coverage gap");
+
+  // Interactive coverage demo updates target gap count and preserves state across theme switch
+  const demo = page.locator("#interactive-demo");
+  await expect(demo.getByText("1 day below target")).toBeVisible();
+  await demo.getByRole("tab", { name: "Engineering" }).click();
+  await expect(demo.getByText("0 days below target")).toBeVisible();
+
+  await page.getByRole("button", { name: /Pull cord to switch to night mode/ }).click();
+  await expect(page.locator(".public-shell")).toHaveAttribute("data-theme", "dark");
+  await expect(demo.getByRole("tab", { name: "Engineering" })).toHaveAttribute("aria-selected", "true");
+
+  // FAQ accordion interaction
+  const faqBtn = page.getByRole("button", { name: /Does toggling pending requests in the simulator approve them/ });
+  await faqBtn.click();
+  await expect(faqBtn).toHaveAttribute("aria-expanded", "true");
+
+  // Responsive overflow check across breakpoints
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+});
