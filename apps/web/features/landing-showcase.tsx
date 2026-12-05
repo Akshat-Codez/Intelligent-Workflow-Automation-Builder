@@ -4,16 +4,17 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
-import { useMountedReducedMotion } from "./leaveos-motion";
 import {
   availability,
   demoRequests,
+  projection,
   scenarios,
   shortDate,
   teams,
   workDates,
   type Team,
 } from "../lib/demo";
+import { useMountedReducedMotion } from "./leaveos-motion";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
@@ -35,10 +36,159 @@ export function LandingScrollProgress() {
 }
 
 /**
- * Scene 03: Editorial Problem Statement + Animated Architectural SVG Tension Diagram.
+ * Signature Hero Backdrop: calibrated architectural coordinate constellation
+ * in Ivory/Obsidian & Champagne hairlines.
+ */
+export function HeroArchitecturalBackdrop() {
+  const reduced = useMountedReducedMotion();
+
+  return (
+    <div className="hero-blueprint-wrap" aria-hidden="true">
+      <div className="hero-architectural-grid" />
+      <svg viewBox="0 0 960 540" className="hero-blueprint-svg" preserveAspectRatio="xMidYMid slice">
+        {/* Calibrated coordinate axes */}
+        <motion.line
+          x1="40"
+          y1="112"
+          x2="920"
+          y2="112"
+          stroke="var(--border)"
+          strokeWidth="1"
+          strokeDasharray="3 6"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.9, ease: EASE_EDITORIAL }}
+        />
+        <motion.line
+          x1="496"
+          y1="24"
+          x2="496"
+          y2="516"
+          stroke="var(--border)"
+          strokeWidth="1"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.85, delay: 0.1, ease: EASE_EDITORIAL }}
+        />
+        {/* Concentric architectural calibration rings framing the coverage preview */}
+        <motion.circle
+          cx="700"
+          cy="265"
+          r="210"
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth="1"
+          strokeDasharray="4 8"
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 0.8, scale: 1 }}
+          transition={reduced ? { duration: 0 } : { duration: 1.0, delay: 0.15, ease: EASE_EDITORIAL }}
+        />
+        <motion.circle
+          cx="700"
+          cy="265"
+          r="152"
+          fill="none"
+          stroke="var(--accent-decorative)"
+          strokeWidth="1"
+          strokeOpacity="0.42"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={reduced ? { duration: 0 } : { duration: 1.15, delay: 0.25, ease: EASE_EDITORIAL }}
+        />
+        {/* Corner alignment ticks */}
+        <path d="M 40 48 L 40 24 L 64 24" fill="none" stroke="var(--accent-decorative)" strokeWidth="1.2" opacity="0.65" />
+        <path d="M 896 24 L 920 24 L 920 48" fill="none" stroke="var(--accent-decorative)" strokeWidth="1.2" opacity="0.65" />
+        <path d="M 40 492 L 40 516 L 64 516" fill="none" stroke="var(--accent-decorative)" strokeWidth="1.2" opacity="0.65" />
+        <path d="M 896 516 L 920 516 L 920 492" fill="none" stroke="var(--accent-decorative)" strokeWidth="1.2" opacity="0.65" />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * 10-day real headcount sparkline inside the hero coverage preview card.
+ */
+export function HeroCoverageSparkline({ selectedDate }: { selectedDate: string }) {
+  const reduced = useMountedReducedMotion();
+  const points = workDates.map((d, idx) => {
+    const avail = projection(d, demoRequests);
+    return {
+      date: d,
+      label: shortDate(d),
+      avail,
+      x: 18 + idx * 41,
+      y: 52 - ((avail - 34) / 14) * 38,
+    };
+  });
+
+  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L ${points[points.length - 1].x} 58 L ${points[0].x} 58 Z`;
+  const active = points.find((p) => p.date === selectedDate) ?? points[points.length - 2];
+
+  return (
+    <div className="hero-spark-wrap">
+      <div className="hero-spark-head">
+        <span>10-day workforce trajectory (15–26 Jun)</span>
+        <span className="hero-spark-stat">{active.label}: {active.avail}/48</span>
+      </div>
+      <svg viewBox="0 0 406 64" className="hero-spark-svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="hero-spark-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <line x1="18" y1="47" x2="387" y2="47" stroke="var(--warning)" strokeWidth="1" strokeDasharray="3 4" opacity="0.7" />
+        <path d={areaPath} fill="url(#hero-spark-fill)" />
+        <motion.path
+          d={linePath}
+          fill="none"
+          stroke="var(--primary)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.9, delay: 0.25, ease: EASE_EDITORIAL }}
+        />
+        {points.map((p) => {
+          const isSelected = p.date === selectedDate;
+          const isDip = p.avail <= 40;
+          return (
+            <circle
+              key={p.date}
+              cx={p.x}
+              cy={p.y}
+              r={isSelected ? 4.8 : isDip ? 2.8 : 2}
+              fill={isSelected ? "var(--primary)" : "var(--surface-elevated)"}
+              stroke={isDip ? "var(--destructive)" : "var(--primary)"}
+              strokeWidth={isSelected ? 2 : 1.5}
+            />
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+const problemNodes = [
+  { day: "22 Jun", x: 64, current: 11, projected: 10 },
+  { day: "23 Jun", x: 148, current: 9, projected: 8 },
+  { day: "24 Jun", x: 232, current: 10, projected: 9 },
+  { day: "25 Jun", x: 316, current: 11, projected: 11 },
+  { day: "26 Jun", x: 400, current: 12, projected: 12 },
+] as const;
+
+/**
+ * Scene 03: Editorial Problem Statement + Interactive Animated SVG Tension Diagram.
  */
 export function ProblemEditorialSection() {
   const reduced = useMountedReducedMotion();
+  const [focusIdx, setFocusIdx] = useState(1); // 23 Jun breach highlighted by default
+  const yFor = (v: number) => 182 - (v - 7) * 28; // 12 -> 42, 9 -> 126, 8 -> 154, 7 -> 182
+  const focused = problemNodes[focusIdx];
+
+  const currentPath = problemNodes.map((n, i) => `${i === 0 ? "M" : "L"} ${n.x} ${yFor(n.current)}`).join(" ");
+  const projectedPath = problemNodes.map((n, i) => `${i === 0 ? "M" : "L"} ${n.x} ${yFor(n.projected)}`).join(" ");
 
   return (
     <section id="problem" className="landing-section editorial-band">
@@ -81,28 +231,48 @@ export function ProblemEditorialSection() {
         <div className="editorial-diagram-card" aria-label="Diagram showing how overlapping leave crosses minimum staffing thresholds">
           <div className="diagram-header">
             <span>Product Design · 22–26 Jun impact model</span>
-            <span className="diagram-tag">Target: 9 / 12</span>
+            <span className="diagram-tag">
+              {focused.day}: {focused.projected}/12 {focused.projected < 9 ? "(below min 9)" : "(min 9)"}
+            </span>
           </div>
           <svg
-            viewBox="0 0 420 220"
+            viewBox="0 0 436 226"
             className="tension-svg"
             role="img"
             aria-label="Line diagram illustrating approved coverage at 9 dropping to 8 below the target line when an overlapping request is approved"
           >
-            {/* Subtle architectural grid lines */}
-            <line x1="36" y1="36" x2="392" y2="36" stroke="var(--border)" strokeDasharray="2 4" strokeWidth="1" />
-            <line x1="36" y1="88" x2="392" y2="88" stroke="var(--border)" strokeDasharray="2 4" strokeWidth="1" />
-            <line x1="36" y1="140" x2="392" y2="140" stroke="var(--warning)" strokeDasharray="6 5" strokeWidth="1.5" />
-            <line x1="36" y1="184" x2="392" y2="184" stroke="var(--border)" strokeWidth="1" />
-
-            <text x="8" y="40" fill="var(--muted-foreground)" fontSize="10" fontFamily="var(--font-mono)">12</text>
-            <text x="8" y="92" fill="var(--muted-foreground)" fontSize="10" fontFamily="var(--font-mono)">10</text>
-            <text x="8" y="144" fill="var(--warning)" fontSize="10" fontFamily="var(--font-mono)">9 min</text>
-            <text x="8" y="188" fill="var(--muted-foreground)" fontSize="10" fontFamily="var(--font-mono)">7</text>
+            {/* Grid lines cleanly offset at x1="56" so Y labels never collide */}
+            {[12, 10, 9, 7].map((val) => {
+              const y = yFor(val);
+              const isMin = val === 9;
+              return (
+                <g key={val}>
+                  <line
+                    x1="56"
+                    y1={y}
+                    x2="414"
+                    y2={y}
+                    stroke={isMin ? "var(--warning)" : "var(--border)"}
+                    strokeDasharray={isMin ? "6 5" : val === 7 ? undefined : "2 4"}
+                    strokeWidth={isMin ? "1.5" : "1"}
+                  />
+                  <text
+                    x="48"
+                    y={y + 3.5}
+                    textAnchor="end"
+                    fill={isMin ? "var(--warning)" : "var(--muted-foreground)"}
+                    fontSize="10"
+                    fontFamily="var(--font-mono)"
+                  >
+                    {isMin ? "9 min" : val}
+                  </text>
+                </g>
+              );
+            })}
 
             {/* Baseline approved trajectory */}
             <motion.path
-              d="M 48 62 L 132 140 L 216 114 L 300 62 L 384 36"
+              d={currentPath}
               fill="none"
               stroke="var(--info)"
               strokeWidth="2"
@@ -115,10 +285,10 @@ export function ProblemEditorialSection() {
 
             {/* Projected trajectory with overlapping leave */}
             <motion.path
-              d="M 48 88 L 132 166 L 216 140 L 300 62 L 384 36"
+              d={projectedPath}
               fill="none"
               stroke="var(--primary)"
-              strokeWidth="2.75"
+              strokeWidth="2.8"
               strokeLinecap="round"
               initial={reduced ? undefined : { pathLength: 0 }}
               whileInView={reduced ? undefined : { pathLength: 1 }}
@@ -126,49 +296,68 @@ export function ProblemEditorialSection() {
               transition={{ duration: 0.95, delay: 0.15, ease: EASE_EDITORIAL }}
             />
 
-            {/* Highlighted threshold breach node at 23 Jun */}
-            <motion.circle
-              cx="132"
-              cy="166"
-              r="5.5"
-              fill="var(--surface-elevated)"
-              stroke="var(--destructive)"
-              strokeWidth="2.5"
-              initial={reduced ? undefined : { scale: 0, opacity: 0 }}
-              whileInView={reduced ? undefined : { scale: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.35 }}
-              transition={{ duration: 0.35, delay: 0.65, ease: EASE_EDITORIAL }}
-            />
-            <motion.g
-              initial={reduced ? undefined : { opacity: 0, y: 4 }}
-              whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.35 }}
-              transition={{ duration: 0.35, delay: 0.72, ease: EASE_EDITORIAL }}
-            >
-              <rect x="92" y="176" width="84" height="22" rx="5" fill="var(--rose)" stroke="var(--destructive)" strokeWidth="1" />
-              <text x="134" y="191" textAnchor="middle" fill="var(--rose-ink)" fontSize="10" fontWeight="700" fontFamily="var(--font-mono)">
-                23 Jun: 8 / 12
-              </text>
-            </motion.g>
+            {/* Interactive daily nodes */}
+            {problemNodes.map((n, idx) => {
+              const cy = yFor(n.projected);
+              const isBreach = n.projected < 9;
+              const isFocused = idx === focusIdx;
+              return (
+                <g
+                  key={n.day}
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={() => setFocusIdx(idx)}
+                  onClick={() => setFocusIdx(idx)}
+                >
+                  <circle cx={n.x} cy={cy} r="14" fill="transparent" />
+                  <circle
+                    cx={n.x}
+                    cy={cy}
+                    r={isFocused ? 6 : 4}
+                    fill="var(--surface-elevated)"
+                    stroke={isBreach ? "var(--destructive)" : "var(--primary)"}
+                    strokeWidth={isFocused ? 2.6 : 2}
+                  />
+                  <text
+                    x={n.x}
+                    y="214"
+                    textAnchor="middle"
+                    fill={isFocused ? "var(--foreground)" : "var(--muted-foreground)"}
+                    fontWeight={isFocused ? "700" : "500"}
+                    fontSize="10"
+                    fontFamily="var(--font-mono)"
+                  >
+                    {n.day}
+                  </text>
+                </g>
+              );
+            })}
 
-            {/* X axis labels */}
-            {["22 Jun", "23 Jun", "24 Jun", "25 Jun", "26 Jun"].map((label, idx) => (
-              <text
-                key={label}
-                x={48 + idx * 84}
-                y="212"
-                textAnchor="middle"
-                fill="var(--muted-foreground)"
-                fontSize="10"
-                fontFamily="var(--font-mono)"
-              >
-                {label}
-              </text>
-            ))}
+            {/* Callout pill anchored cleanly below focused node */}
+            <rect
+              x={focused.x - 42}
+              y={yFor(focused.projected) + 12}
+              width="84"
+              height="20"
+              rx="5"
+              fill={focused.projected < 9 ? "var(--rose)" : "var(--surface-recessed)"}
+              stroke={focused.projected < 9 ? "var(--destructive)" : "var(--border)"}
+              strokeWidth="1"
+            />
+            <text
+              x={focused.x}
+              y={yFor(focused.projected) + 25.5}
+              textAnchor="middle"
+              fill={focused.projected < 9 ? "var(--rose-ink)" : "var(--foreground)"}
+              fontSize="10"
+              fontWeight="700"
+              fontFamily="var(--font-mono)"
+            >
+              {focused.day}: {focused.projected} / 12
+            </text>
           </svg>
           <div className="diagram-legend">
             <span><i className="diag-line diag-current" /> Current approved</span>
-            <span><i className="diag-line diag-projected" /> If request approved</span>
+            <span><i className="diag-line diag-projected" /> If Priya approved</span>
             <span><i className="diag-line diag-target" /> Minimum target</span>
           </div>
         </div>
@@ -231,8 +420,7 @@ export function InteractiveCoverageDemo() {
     );
   }
 
-  // Build SVG coordinates for the interactive chart (400 x 170)
-  const padX = 36;
+  const padX = 38;
   const stepX = 84;
   const yFor = (val: number) => 142 - (val / scenario.headcount) * 116;
   const currentPath = rows.map((r, i) => `${i === 0 ? "M" : "L"} ${padX + i * stepX} ${yFor(r.current)}`).join(" ");
@@ -361,7 +549,7 @@ export function InteractiveCoverageDemo() {
             </div>
 
             <svg
-              viewBox="0 0 412 168"
+              viewBox="0 0 416 168"
               className="demo-chart-svg"
               role="img"
               aria-label={`Interactive ${selectedTeam} chart: ${rows.map((r) => `${r.label} ${r.projected} of ${scenario.headcount}`).join(", ")}. Target ${target}.`}
@@ -375,7 +563,7 @@ export function InteractiveCoverageDemo() {
 
               <line x1={padX} y1={142} x2={padX + 4 * stepX} y2={142} stroke="var(--border)" strokeWidth="1" />
               <line x1={padX} y1={targetY} x2={padX + 4 * stepX} y2={targetY} stroke="var(--warning)" strokeDasharray="5 5" strokeWidth="1.5" />
-              <text x="6" y={targetY + 3} fill="var(--warning)" fontSize="9.5" fontFamily="var(--font-mono)">{target}</text>
+              <text x="10" y={targetY + 3.5} fill="var(--warning)" fontSize="9.5" fontFamily="var(--font-mono)">{target}</text>
 
               <path d={projectedArea} fill="url(#landing-demo-area)" />
               <path d={currentPath} fill="none" stroke="var(--info)" strokeDasharray="4 4" strokeWidth="1.8" />
@@ -434,11 +622,12 @@ export function InteractiveCoverageDemo() {
             <div className="demo-day-strip">
               {rows.map((r) => {
                 const isLow = r.projected < target;
+                const delta = r.projected - r.current;
                 return (
                   <div key={r.date} className={`demo-day-cell ${isLow ? "is-low" : ""}`}>
                     <small>{r.label}</small>
                     <strong>{r.projected}/{scenario.headcount}</strong>
-                    <span>{r.current !== r.projected ? `was ${r.current}` : "unchanged"}</span>
+                    <span>{delta !== 0 ? `${delta} impact` : "unchanged"}</span>
                   </div>
                 );
               })}
@@ -455,21 +644,24 @@ const workflowSteps = [
     num: "01",
     title: "Capture & validate weekday bounds",
     detail: "Requests count Monday–Friday working days automatically and catch weekend-only ranges before submission.",
+    badge: "1–260 workdays",
   },
   {
     num: "02",
     title: "Project overlap against team minimums",
     detail: "Compare baseline team capacity with pending leave across Product Design, Engineering, and Operations before acting.",
+    badge: "Real-time twin",
   },
   {
     num: "03",
     title: "Approve with instant calendar sync",
     detail: "Every approval or rejection updates the team calendar, pending inbox badge, and coverage alerts across the workspace.",
+    badge: "Reversible state",
   },
 ] as const;
 
 /**
- * Scene 05: Scroll-Driven Workflow Storyboard with connected Champagne spine.
+ * Scene 05: Sticky Split-Screen Scroll-Driven Workflow Storyboard.
  */
 export function WorkflowScrollSection() {
   const reduced = useMountedReducedMotion();
@@ -482,15 +674,17 @@ export function WorkflowScrollSection() {
 
   return (
     <section id="workflow" ref={sectionRef} className="landing-section">
-      <div className="public-container">
-        <div className="editorial-section-top">
-          <div>
-            <div className="chapter-kicker">
-              <span className="chapter-num">03</span>
-              <span>Operational sequence</span>
-            </div>
-            <h2 className="editorial-heading">From request intake to verified staffing state</h2>
+      <div className="public-container workflow-split">
+        <div className="workflow-sticky-col">
+          <div className="chapter-kicker">
+            <span className="chapter-num">03</span>
+            <span>Operational sequence</span>
           </div>
+          <h2 className="editorial-heading">From request intake to verified staffing state</h2>
+          <p className="editorial-body">
+            Every decision moves through a transparent, deterministic pipeline so managers see
+            staffing consequences before committing the calendar.
+          </p>
         </div>
 
         <div className="workflow-spine-wrap">
@@ -512,8 +706,11 @@ export function WorkflowScrollSection() {
                 transition={{ duration: 0.45, delay: idx * 0.08, ease: EASE_EDITORIAL }}
               >
                 <span className="workflow-step-num">{step.num}</span>
-                <div>
-                  <h3>{step.title}</h3>
+                <div className="workflow-step-body">
+                  <div className="workflow-step-head">
+                    <h3>{step.title}</h3>
+                    <span className="workflow-step-badge">{step.badge}</span>
+                  </div>
                   <p>{step.detail}</p>
                 </div>
               </motion.article>
@@ -527,24 +724,24 @@ export function WorkflowScrollSection() {
 
 const architecturePillars = [
   {
-    label: "Deterministic engine",
+    label: "01 · Deterministic engine",
     title: "Zero AI dependency for coverage math",
     body: "Headcount projections, weekday counts, and staffing-target flags compute deterministically from the roster and request dates.",
   },
   {
-    label: "Human authority",
+    label: "02 · Human authority",
     title: "Managers hold final approval",
     body: "Pending requests surface risk signals and what-if comparisons, leaving every approval or rejection in human hands.",
   },
   {
-    label: "Accessible dual theme",
+    label: "03 · Accessible dual theme",
     title: "Ivory & Obsidian Champagne parity",
     body: "Both themes share one semantic token architecture with reduced-motion support, keyboard navigation, and zero-flash hydration.",
   },
 ] as const;
 
 /**
- * Scene 07: Credibility & Technical Transparency.
+ * Scene 07: Credibility & Technical Transparency (Asymmetric editorial layout).
  */
 export function CredibilitySection() {
   const reduced = useMountedReducedMotion();
@@ -562,11 +759,11 @@ export function CredibilitySection() {
           </div>
         </div>
 
-        <div className="pillars-grid">
+        <div className="pillars-asymmetric">
           {architecturePillars.map((item, idx) => (
             <motion.article
               key={item.title}
-              className="pillar-item"
+              className={`pillar-item ${idx === 0 ? "is-featured" : ""}`}
               initial={reduced ? undefined : { opacity: 0, y: 14 }}
               whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.25 }}

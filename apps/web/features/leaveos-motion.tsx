@@ -53,53 +53,72 @@ export function GlyphHeadline({
   as = "h1",
   className = "",
   speedMs = 22,
+  accentWord,
 }: {
   text: string;
   as?: "h1" | "h2";
   className?: string;
   speedMs?: number;
+  accentWord?: string;
 }) {
   const reduced = useMountedReducedMotion();
   const Tag = as;
+  const words = text.split(" ");
 
   if (reduced) {
-    return <Tag className={className}>{text}</Tag>;
+    return (
+      <Tag className={className}>
+        {words.map((word, wIdx) => (
+          <span key={`${word}-${wIdx}`}>
+            {accentWord && word.toLowerCase() === accentWord.toLowerCase() ? (
+              <em className="hero-italic-accent">{word}</em>
+            ) : (
+              word
+            )}
+            {wIdx < words.length - 1 ? " " : ""}
+          </span>
+        ))}
+      </Tag>
+    );
   }
 
-  const words = text.split(" ");
   let charIndex = 0;
 
   return (
     <Tag className={className} aria-label={text}>
-      {words.map((word, wIdx) => (
-        <span key={`${word}-${wIdx}`} className="glyph-word" aria-hidden="true">
-          {Array.from(word).map((ch, cIdx) => {
-            const idx = charIndex++;
-            const delay = Math.min(idx * speedMs, 420) / 1000;
-            return (
-              <span key={`${cIdx}-${ch}`} className="glyph-char-slot">
-                <motion.span
-                  className="glyph-pixel-layer"
-                  initial={{ opacity: 0.9, scale: 0.85, rotate: -14 }}
-                  animate={{ opacity: 0, scale: 0.25, rotate: 24 }}
-                  transition={{ duration: 0.22, delay, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <PixelGlyph index={idx} />
-                </motion.span>
-                <motion.span
-                  className="glyph-letter-layer"
-                  initial={{ opacity: 0, y: "0.14em", rotate: 6 }}
-                  animate={{ opacity: 1, y: 0, rotate: 0 }}
-                  transition={{ duration: 0.28, delay: delay + 0.06, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {ch}
-                </motion.span>
-              </span>
-            );
-          })}
-          {wIdx < words.length - 1 ? "\u00A0" : ""}
-        </span>
-      ))}
+      {words.map((word, wIdx) => {
+        const isAccent = Boolean(accentWord && word.toLowerCase() === accentWord.toLowerCase());
+        const wordEl = (
+          <span key={`${word}-${wIdx}`} className={`glyph-word ${isAccent ? "hero-italic-accent" : ""}`} aria-hidden="true">
+            {Array.from(word).map((ch, cIdx) => {
+              const idx = charIndex++;
+              const delay = Math.min(idx * speedMs, 420) / 1000;
+              return (
+                <span key={`${cIdx}-${ch}`} className="glyph-char-slot">
+                  <motion.span
+                    className="glyph-pixel-layer"
+                    initial={{ opacity: 0.9, scale: 0.85, rotate: -14 }}
+                    animate={{ opacity: 0, scale: 0.25, rotate: 24 }}
+                    transition={{ duration: 0.22, delay, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <PixelGlyph index={idx} />
+                  </motion.span>
+                  <motion.span
+                    className="glyph-letter-layer"
+                    initial={{ opacity: 0, y: "0.14em", rotate: 6 }}
+                    animate={{ opacity: 1, y: 0, rotate: 0 }}
+                    transition={{ duration: 0.28, delay: delay + 0.06, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {ch}
+                  </motion.span>
+                </span>
+              );
+            })}
+            {wIdx < words.length - 1 ? "\u00A0" : ""}
+          </span>
+        );
+        return isAccent ? <em key={`em-${word}-${wIdx}`} className="hero-italic-accent">{wordEl}</em> : wordEl;
+      })}
     </Tag>
   );
 }
