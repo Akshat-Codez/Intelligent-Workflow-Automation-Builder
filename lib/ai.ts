@@ -1,8 +1,101 @@
 import "server-only";
-import { getOptionalOpenAiKey } from "./env";
+import { getAiConfig } from "./env";
 import { WorkflowSchema, type Workflow } from "./schema";
 import type { SubmissionStatus } from "./submissions";
 import { validateWorkflow } from "./validate";
+
+export function extractJsonFromText(text: string): unknown {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // Strip markdown code fences if present
+    const fenceMatch = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(trimmed);
+    if (fenceMatch?.[1]) {
+      try {
+        return JSON.parse(fenceMatch[1].trim());
+      } catch {
+        // Fall through to brace extraction
+      }
+    }
+
+    const firstBrace = trimmed.indexOf("{");
+    const lastBrace = trimmed.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+    }
+
+    throw new Error("Model response did not contain valid JSON");
+  }
+}
+
+async function callChatCompletion(params: {
+  messages: Array<{ role: "system" | "user"; content: string }>;
+  temperature: number;
+  jsonMode?: boolean;
+  timeoutMs?: number;
+}): Promise<string> {
+  const config = getAiConfig();
+  if (!config.apiKey) {
+    throw new Error("OPENAI_API_KEY is not configured");
+  }
+
+  const endpoint = `${config.baseUrl}/chat/completions`;
+  const timeoutMs = params.timeoutMs ?? config.timeoutMs;
+
+  const send = async (useJsonMode: boolean): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: config.model,
+          temperature: params.temperature,
+          ...(useJsonMode ? { response_format: { type: "json_object" } } : {}),
+          messages: params.messages,
+        }),
+      });
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new Error(`AI request timed out after ${timeoutMs}ms`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let res = await send(Boolean(params.jsonMode));
+  // Some local OpenAI-compatible servers reject response_format with 400/422
+  if (params.jsonMode && (res.status === 400 || res.status === 422)) {
+    res = await send(false);
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error(
+      `AI provider error: status=${res.status} model=${config.model} baseUrl=${config.baseUrl}`,
+      errText.slice(0, 500)
+    );
+    throw new Error(`AI request failed with status ${res.status}`);
+  }
+
+  const payload = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = payload.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error("AI response returned empty content");
+  }
+
+  return content;
+}
 
 export interface CompileResult {
   definition: Workflow;
@@ -61,7 +154,7 @@ export async function checkMissingRules(
   prompt: string,
   answers?: Record<string, string>
 ): Promise<PlannerRuleCheck> {
-  const apiKey = getOptionalOpenAiKey();
+  const { apiKey } = getAiConfig();
   if (!apiKey) {
     const questions = fallbackCheckRules(prompt, answers);
     return {
@@ -71,43 +164,23 @@ export async function checkMissingRules(
     };
   }
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            'You are a workflow Planner. Check if the user prompt + answers specify: (1) condition/threshold, (2) approver role if approval is needed, and (3) what happens on rejection/else. Return ONLY JSON: {"complete": boolean, "questions": string[]}. If any rule is missing, set complete: false and list concise questions.',
-        },
-        {
-          role: "user",
-          content: JSON.stringify({ prompt, answers: answers ?? {} }),
-        },
-      ],
-    }),
+  const content = await callChatCompletion({
+    temperature: 0,
+    jsonMode: true,
+    messages: [
+      {
+        role: "system",
+        content:
+          'You are a workflow Planner. Check if the user prompt + answers specify: (1) condition/threshold, (2) approver role if approval is needed, and (3) what happens on rejection/else. Return ONLY JSON: {"complete": boolean, "questions": string[]}. If any rule is missing, set complete: false and list concise questions.',
+      },
+      {
+        role: "user",
+        content: JSON.stringify({ prompt, answers: answers ?? {} }),
+      },
+    ],
   });
 
-  if (!res.ok) {
-    throw new Error(`OpenAI planner failed with status ${res.status}`);
-  }
-
-  const payload = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("OpenAI planner returned empty content");
-  }
-
-  const parsed = JSON.parse(content) as {
+  const parsed = extractJsonFromText(content) as {
     complete?: boolean;
     questions?: unknown;
   };
@@ -128,7 +201,7 @@ export async function generateWorkflowCandidate(params: {
   previousErrors?: string[];
   previousDraft?: unknown;
 }): Promise<{ raw: unknown; mode: "openai" | "fallback" }> {
-  const apiKey = getOptionalOpenAiKey();
+  const { apiKey } = getAiConfig();
   if (!apiKey) {
     const combinedPrompt = [
       params.prompt,
@@ -157,36 +230,16 @@ export async function generateWorkflowCandidate(params: {
     userPayload.previousDraft = params.previousDraft;
   }
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: JSON.stringify(userPayload) },
-      ],
-    }),
+  const content = await callChatCompletion({
+    temperature: 0,
+    jsonMode: true,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: JSON.stringify(userPayload) },
+    ],
   });
 
-  if (!res.ok) {
-    throw new Error(`OpenAI builder failed with status ${res.status}`);
-  }
-
-  const payload = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("OpenAI builder returned empty content");
-  }
-
-  return { raw: JSON.parse(content), mode: "openai" };
+  return { raw: extractJsonFromText(content), mode: "openai" };
 }
 
 function fallbackCompilePrompt(prompt: string): Workflow {
@@ -294,54 +347,14 @@ function fallbackCompilePrompt(prompt: string): Workflow {
 export async function compileWorkflowFromPrompt(
   prompt: string
 ): Promise<CompileResult> {
-  const apiKey = getOptionalOpenAiKey();
+  const { apiKey } = getAiConfig();
   if (!apiKey) {
     const def = fallbackCompilePrompt(prompt);
     return { definition: def, mode: "fallback" };
   }
 
-  const systemPrompt = [
-    "Convert the business workflow description into a valid JSON object matching:",
-    "{ title: string, fields: [{ id, label, type: 'text'|'number', required: boolean }],",
-    "steps: [condition | approval | message] }.",
-    "condition: { type:'condition', id, if:{ field, op:'>'|'<'|'==', value }, then, else }.",
-    "approval: { type:'approval', id, role, onApprove, onReject }.",
-    "message: { type:'message', id, intent }.",
-    "Rules: condition fields must be required:true; '>' and '<' must use number fields and number values; no loops; all steps reachable from steps[0].",
-    "Return ONLY JSON.",
-  ].join(" ");
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI compile failed with status ${res.status}`);
-  }
-
-  const payload = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("OpenAI returned empty content");
-  }
-
-  const rawJson: unknown = JSON.parse(content);
-  const parsed = WorkflowSchema.safeParse(rawJson);
+  const built = await generateWorkflowCandidate({ prompt });
+  const parsed = WorkflowSchema.safeParse(built.raw);
   if (!parsed.success) {
     throw new Error("Compiled AI output failed schema validation");
   }
@@ -382,42 +395,26 @@ export async function draftConfirmationMessage(params: {
   data: Record<string, unknown>;
   approverComment?: string;
 }): Promise<string> {
-  const apiKey = getOptionalOpenAiKey();
+  const { apiKey } = getAiConfig();
   if (!apiKey) {
     return fallbackDraftMessage(params);
   }
 
   try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        temperature: 0.3,
-        messages: [
-          {
-            role: "system",
-            content:
-              "Draft a concise, professional 2-3 sentence notification email body for a workflow request outcome. Do not alter the status.",
-          },
-          {
-            role: "user",
-            content: JSON.stringify(params),
-          },
-        ],
-      }),
+    return await callChatCompletion({
+      temperature: 0.3,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Draft a concise, professional 2-3 sentence notification email body for a workflow request outcome. Do not alter the status.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify(params),
+        },
+      ],
     });
-
-    if (!res.ok) {
-      return fallbackDraftMessage(params);
-    }
-    const payload = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    return payload.choices?.[0]?.message?.content?.trim() || fallbackDraftMessage(params);
   } catch {
     return fallbackDraftMessage(params);
   }

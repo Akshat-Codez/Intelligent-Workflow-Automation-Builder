@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CalendarDays, ChevronDown, RotateCcw, Search, TriangleAlert } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Search, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { availability, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
+import { availability, demoToday, formatMonthYear, getMonthWorkDates, scenarios, shiftYearMonth, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
 import { RequestTable } from "./dashboard";
 
 export function Requests({ requests, onOpen, onDecide }: { requests: LeaveRequest[]; onOpen: (request: LeaveRequest) => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
@@ -20,10 +20,10 @@ export function Requests({ requests, onOpen, onDecide }: { requests: LeaveReques
 }
 
 export function Calendar({ requests }: { requests: LeaveRequest[] }) {
-  const [week, setWeek] = useState(1);
-  const dates = workDates.slice(week * 5, week * 5 + 5);
+  const [month, setMonth] = useState(() => demoToday.slice(0, 7));
+  const dates = getMonthWorkDates(month).slice(0, 10);
   return <section className="card">
-    <div className="section-head"><div><h2>Team availability</h2><p>Available staff after approved leave.</p></div><div className="segmented">{["15–19 Jun", "22–26 Jun"].map((label, index) => <button key={label} aria-pressed={week === index} onClick={() => setWeek(index)}>{label}</button>)}</div></div>
+    <div className="section-head"><div><h2>Team availability · {formatMonthYear(month)}</h2><p>Available staff after approved leave.</p></div><div style={{ display: "flex", gap: "8px" }}><button type="button" className="button button-white" aria-label="Previous month" onClick={() => setMonth(prev => shiftYearMonth(prev, -1))}><ChevronLeft size={15} /></button><button type="button" className="button button-white" onClick={() => setMonth(demoToday.slice(0, 7))}>Current month</button><button type="button" className="button button-white" aria-label="Next month" onClick={() => setMonth(prev => shiftYearMonth(prev, 1))}><ChevronRight size={15} /></button></div></div>
     <div className="table-wrap"><table className="coverage-table"><thead><tr><th scope="col">Team</th>{dates.map(date => <th scope="col" key={date}>{shortDate(date)}</th>)}</tr></thead>
       <tbody>{teams.map(team => <tr key={team}><th scope="row">{team}</th>{dates.map(date => {
         const count = availability(team, date, requests);
@@ -56,7 +56,7 @@ export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (tea
       <fieldset><legend>Include pending requests</legend>{pending.length ? pending.map(request => <label className="check" key={request.id}><input type="checkbox" checked={included.includes(request.id)} onChange={event => setIncluded(event.target.checked ? [...included, request.id] : included.filter(id => id !== request.id))} /><span><strong>{request.name}</strong><small>{shortDate(request.start)} – {shortDate(request.end)}</small></span></label>) : <p className="muted">No pending requests overlap this week.</p>}</fieldset>
       <button className="button button-white" onClick={reset}><RotateCcw size={15} /> Reset scenario</button></div>
     </section>
-    <section className="card"><div className="section-head"><div><h2>Projected coverage</h2><p>22–26 June 2026 · {team}</p></div><span className={`coverage-chip ${gaps ? "low" : ""}`} aria-live="polite">{gaps > 0 && <TriangleAlert size={12} aria-hidden="true" />}{gaps} {gaps === 1 ? "day" : "days"} below target</span></div>
+    <section className="card"><div className="section-head"><div><h2>Projected coverage</h2><p>{shortDate(workDates[5])} – {shortDate(workDates[9])} · {team}</p></div><span className={`coverage-chip ${gaps ? "low" : ""}`} aria-live="polite">{gaps > 0 && <TriangleAlert size={12} aria-hidden="true" />}{gaps} {gaps === 1 ? "day" : "days"} below target</span></div>
       <div className="chart-toolbar"><div className="chart-legend"><span><i className="legend-solid" /> Projected</span><span><i className="legend-current" /> Current</span><span><i className="legend-dash" /> Target ({target})</span></div></div>
       <div className="sim-chart-wrap"><div className="sim-chart" role="img" aria-label={`Projected ${team} coverage: ${comparison.map(day => `${day.label} ${day.after} of ${scenario.headcount}`).join(", ")}. Target ${target}.`}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 170 }}>

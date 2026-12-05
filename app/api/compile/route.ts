@@ -65,6 +65,13 @@ export async function POST(request: Request) {
     );
   } catch (err) {
     console.error("POST /api/compile error:", err);
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.startsWith("AI request")) {
+      return NextResponse.json(
+        { error: "AI compiler request failed or timed out. Please retry." },
+        { status: 502 }
+      );
+    }
     return internalError();
   }
 }

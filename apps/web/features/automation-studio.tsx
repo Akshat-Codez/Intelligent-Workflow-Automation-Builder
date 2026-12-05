@@ -51,17 +51,17 @@ const PRESETS = [
   {
     label: "Travel Expense Approval",
     prompt:
-      "If travel expense amount is above $200, require manager approval; otherwise auto-approve and send confirmation.",
+      "If travel expense amount is above $200, require manager approval; on approve send approval confirmation, on reject send rejection notice; otherwise auto-approve and send confirmation.",
   },
   {
     label: "IT Hardware Request",
     prompt:
-      "If IT hardware cost is above $500, require IT manager approval; otherwise auto-approve.",
+      "If IT hardware cost is above $500, require IT manager approval; on approve send approval confirmation, on reject send rejection notice; otherwise auto-approve and send confirmation.",
   },
   {
     label: "Customer Refund Escalation",
     prompt:
-      "If customer refund amount is above $100, require support lead approval; otherwise auto-approve.",
+      "If customer refund amount is above $100, require support lead approval; on approve send refund confirmation, on reject send rejection notice; otherwise auto-approve and send confirmation.",
   },
 ];
 

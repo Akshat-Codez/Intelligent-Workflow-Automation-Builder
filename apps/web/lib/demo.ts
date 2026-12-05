@@ -1,3 +1,5 @@
+import { getTodayInKolkata } from "./date-limits";
+
 export type Team = "Product Design" | "Engineering" | "Operations";
 export type LeaveStatus = "Pending" | "Approved" | "Rejected";
 export type LeaveRequest = {
@@ -15,12 +17,12 @@ export type LeaveRequest = {
 export const teams: Team[] = ["Product Design", "Engineering", "Operations"];
 export const leaveTypes = ["Annual leave", "Sick leave", "Personal leave", "Unpaid leave"];
 export const demoRequests: LeaveRequest[] = [
-  { id: "LV-108", name: "Priya Sharma", team: "Product Design", type: "Annual leave", start: "2026-06-22", end: "2026-06-24", status: "Pending", color: "lavender", note: "Taking a short family trip." },
-  { id: "LV-107", name: "Marcus Chen", team: "Engineering", type: "Personal leave", start: "2026-06-23", end: "2026-06-23", status: "Pending", color: "sand", note: "Personal appointment." },
-  { id: "LV-106", name: "Sofia Rodriguez", team: "Operations", type: "Annual leave", start: "2026-06-18", end: "2026-06-19", status: "Approved", color: "rose", note: "Planned time off." },
-  { id: "LV-105", name: "Nadia Patel", team: "Engineering", type: "Annual leave", start: "2026-06-25", end: "2026-06-26", status: "Pending", color: "mint", note: "Visiting family." },
-  { id: "LV-104", name: "Ethan Brooks", team: "Operations", type: "Personal leave", start: "2026-06-26", end: "2026-06-26", status: "Pending", color: "sand", note: "Personal commitment." },
-  { id: "LV-103", name: "Amara Okafor", team: "Product Design", type: "Annual leave", start: "2026-06-29", end: "2026-07-01", status: "Pending", color: "rose", note: "Planned holiday." },
+  { id: "LV-108", name: "Priya Sharma", team: "Product Design", type: "Annual leave", start: "2026-12-07", end: "2026-12-09", status: "Pending", color: "lavender", note: "Taking a short family trip." },
+  { id: "LV-107", name: "Marcus Chen", team: "Engineering", type: "Personal leave", start: "2026-12-08", end: "2026-12-08", status: "Pending", color: "sand", note: "Personal appointment." },
+  { id: "LV-106", name: "Sofia Rodriguez", team: "Operations", type: "Annual leave", start: "2026-11-18", end: "2026-11-19", status: "Approved", color: "rose", note: "Planned time off." },
+  { id: "LV-105", name: "Nadia Patel", team: "Engineering", type: "Annual leave", start: "2026-12-14", end: "2026-12-15", status: "Pending", color: "mint", note: "Visiting family." },
+  { id: "LV-104", name: "Ethan Brooks", team: "Operations", type: "Personal leave", start: "2026-12-21", end: "2026-12-22", status: "Pending", color: "sand", note: "Personal commitment." },
+  { id: "LV-103", name: "Amara Okafor", team: "Product Design", type: "Sick leave", start: "2026-12-29", end: "2027-01-05", status: "Pending", color: "rose", note: "Medical recovery extending into early January." },
 ];
 
 export const scenarios = {
@@ -29,8 +31,58 @@ export const scenarios = {
   Operations: { headcount: 12, minimum: 9, baseline: [12, 11, 11, 8, 10, 11, 11, 11, 8, 12] },
 };
 
-export const workDates = ["15", "16", "17", "18", "19", "22", "23", "24", "25", "26"].map(day => "2026-06-" + day);
-export const demoToday = "2026-06-25";
+export const demoToday = getTodayInKolkata();
+
+function addDaysUtc(isoDate: string, delta: number): string {
+  const date = new Date(isoDate + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+function getTwoWeekWorkDates(anchorDate: string): string[] {
+  const d = new Date(anchorDate + "T00:00:00Z");
+  const day = d.getUTCDay(); // 0=Sun..6=Sat
+  const offsetToMonday = day === 0 ? -6 : 1 - day;
+  const currentMonday = addDaysUtc(anchorDate, offsetToMonday);
+  const lastMonday = addDaysUtc(currentMonday, -7);
+
+  const dates: string[] = [];
+  for (let i = 0; i < 5; i++) dates.push(addDaysUtc(lastMonday, i));
+  for (let i = 0; i < 5; i++) dates.push(addDaysUtc(currentMonday, i));
+  return dates;
+}
+
+export const workDates = getTwoWeekWorkDates(demoToday);
+export const demoYesterday = addDaysUtc(demoToday, -1);
+
+export function getMonthWorkDates(yearMonth: string): string[] {
+  const [y, m] = yearMonth.split("-").map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, 1));
+  const dates: string[] = [];
+  while (cursor.getUTCMonth() === m - 1) {
+    const dow = cursor.getUTCDay();
+    if (dow > 0 && dow < 6) {
+      dates.push(cursor.toISOString().slice(0, 10));
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+export function formatMonthYear(yearMonth: string): string {
+  const [y, m] = yearMonth.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+export function shiftYearMonth(yearMonth: string, delta: number): string {
+  const [y, m] = yearMonth.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return d.toISOString().slice(0, 7);
+}
 
 export function shortDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
@@ -41,6 +93,7 @@ export function longDate(date: string) {
 }
 
 export function dayCount(start: string, end: string) {
+  if (!start || !end || end < start) return 0;
   let days = 0;
   const date = new Date(start + "T00:00:00Z");
   const last = new Date(end + "T00:00:00Z");
@@ -62,8 +115,10 @@ export function projection(date: string, requests: LeaveRequest[]) {
   return teams.reduce((total, team) => total + availability(team, date, requests), 0);
 }
 
+export const REQUESTS_STORAGE_KEY = "leaveos-requests-v2";
+
 export function readStoredRequests(): LeaveRequest[] {
-  const stored = localStorage.getItem("leaveos-requests-v1");
+  const stored = localStorage.getItem(REQUESTS_STORAGE_KEY);
   if (!stored) return demoRequests;
   const parsed: unknown = JSON.parse(stored);
   if (!Array.isArray(parsed) || !parsed.every(item => item && typeof item.id === "string" && typeof item.name === "string" &&

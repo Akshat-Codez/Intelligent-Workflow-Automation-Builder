@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validateLeaveDateRange } from "./date-limits";
 import { runWorkflow, type SubmissionData } from "./engine";
 import type {
   ApprovalStep,
@@ -58,6 +59,49 @@ export function validateSubmissionData(
       if (typeof value !== "number" || !Number.isFinite(value)) {
         errors.push(`Field "${field.id}" must be a finite number`);
       }
+    }
+  }
+
+  const startValue =
+    typeof record.start === "string"
+      ? record.start
+      : typeof record.start_date === "string"
+        ? record.start_date
+        : undefined;
+  const endValue =
+    typeof record.end === "string"
+      ? record.end
+      : typeof record.end_date === "string"
+        ? record.end_date
+        : undefined;
+
+  if (startValue !== undefined || endValue !== undefined) {
+    const leaveType =
+      typeof record.type === "string"
+        ? record.type
+        : typeof record.leaveType === "string"
+          ? record.leaveType
+          : typeof record.leave_type === "string"
+            ? record.leave_type
+            : undefined;
+
+    if (startValue !== undefined && endValue !== undefined) {
+      errors.push(
+        ...validateLeaveDateRange({
+          start: startValue,
+          end: endValue,
+          leaveType,
+        })
+      );
+    } else {
+      const single = startValue ?? endValue ?? "";
+      errors.push(
+        ...validateLeaveDateRange({
+          start: single,
+          end: single,
+          leaveType,
+        })
+      );
     }
   }
 

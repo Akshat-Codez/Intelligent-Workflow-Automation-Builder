@@ -46,46 +46,136 @@ export type AgentCompileResponse =
       trace: AgentTraceItem[];
     };
 
+function isTransientAiError(err: unknown): boolean {
+  if (!(err instanceof Error)) {
+    return false;
+  }
+  return (
+    err.message.includes("status 503") ||
+    err.message.includes("status 429") ||
+    err.message.includes("timed out")
+  );
+}
+
+async function withFallbackOnTransient<T>(
+  runPrimary: () => Promise<T>,
+  runFallback: () => Promise<T>
+): Promise<{ value: T; fallbackReason?: string }> {
+  try {
+    return { value: await runPrimary() };
+  } catch (err) {
+    if (!isTransientAiError(err)) {
+      throw err;
+    }
+    const savedKey = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    try {
+      return {
+        value: await runFallback(),
+        fallbackReason: err instanceof Error ? err.message : "AI unavailable",
+      };
+    } finally {
+      if (savedKey !== undefined) {
+        process.env.OPENAI_API_KEY = savedKey;
+      }
+    }
+  }
+}
+
 export async function runCompileAgentLoop(params: {
   prompt: string;
   answers?: Record<string, string>;
 }): Promise<AgentCompileResponse> {
   const trace: AgentTraceItem[] = [];
 
-  // 1. Planner: ask about missing rules instead of guessing
-  const ruleCheck = await checkMissingRules(params.prompt, params.answers);
-  trace.push({
-    agent: "planner",
-    action: "check_rules",
-    result: {
-      mode: ruleCheck.mode,
-      complete: ruleCheck.complete,
-      questions: ruleCheck.questions,
-    },
-  });
+  const hasAnswers = Boolean(
+    params.answers && Object.keys(params.answers).length > 0
+  );
 
-  if (!ruleCheck.complete && ruleCheck.questions.length > 0) {
-    return {
-      status: "needs_clarification",
-      mode: ruleCheck.mode,
-      questions: ruleCheck.questions,
-      trace,
-    };
+  let mode: "openai" | "fallback" = "openai";
+
+  // 1. Planner: ask about missing rules instead of guessing (skip if user already answered)
+  if (hasAnswers) {
+    trace.push({
+      agent: "planner",
+      action: "apply_answers",
+      result: { answerCount: Object.keys(params.answers ?? {}).length },
+    });
+  } else {
+    const checked = await withFallbackOnTransient(
+      () => checkMissingRules(params.prompt, params.answers),
+      () => checkMissingRules(params.prompt, params.answers)
+    );
+    const ruleCheck = checked.value;
+    mode = ruleCheck.mode;
+    trace.push({
+      agent: "planner",
+      action: "check_rules",
+      result: {
+        mode: ruleCheck.mode,
+        complete: ruleCheck.complete,
+        questions: ruleCheck.questions,
+        ...(checked.fallbackReason
+          ? { fallbackReason: checked.fallbackReason }
+          : {}),
+      },
+    });
+
+    if (!ruleCheck.complete && ruleCheck.questions.length > 0) {
+      return {
+        status: "needs_clarification",
+        mode: ruleCheck.mode,
+        questions: ruleCheck.questions,
+        trace,
+      };
+    }
   }
 
   // 2 & 3. Builder + Tester bounded fix loop (max 3 attempts)
   let previousErrors: string[] = [];
   let previousDraft: unknown;
   let lastUnreached: string[] = [];
-  let mode: "openai" | "fallback" = ruleCheck.mode;
 
   for (let attempt = 1; attempt <= MAX_COMPILE_ATTEMPTS; attempt++) {
-    const built = await generateWorkflowCandidate({
-      prompt: params.prompt,
-      answers: params.answers,
-      previousErrors,
-      previousDraft,
-    });
+    let built: { raw: unknown; mode: "openai" | "fallback" };
+    let fallbackReason: string | undefined;
+    try {
+      const generated = await withFallbackOnTransient(
+        () =>
+          generateWorkflowCandidate({
+            prompt: params.prompt,
+            answers: params.answers,
+            previousErrors,
+            previousDraft,
+          }),
+        () =>
+          generateWorkflowCandidate({
+            prompt: params.prompt,
+            answers: params.answers,
+            previousErrors,
+            previousDraft,
+          })
+      );
+      built = generated.value;
+      fallbackReason = generated.fallbackReason;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Invalid JSON output";
+      if (
+        err instanceof SyntaxError ||
+        msg.includes("did not contain valid JSON")
+      ) {
+        previousErrors = [msg];
+        lastUnreached = [];
+        trace.push({
+          agent: "builder",
+          action: attempt === 1 ? "generate_workflow" : "fix_workflow",
+          attempt,
+          result: { error: msg },
+        });
+        continue;
+      }
+      throw err;
+    }
     mode = built.mode;
     previousDraft = built.raw;
 
@@ -93,7 +183,10 @@ export async function runCompileAgentLoop(params: {
       agent: "builder",
       action: attempt === 1 ? "generate_workflow" : "fix_workflow",
       attempt,
-      result: { mode: built.mode },
+      result: {
+        mode: built.mode,
+        ...(fallbackReason ? { fallbackReason } : {}),
+      },
     });
 
     const parsed = WorkflowSchema.safeParse(built.raw);

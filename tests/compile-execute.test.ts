@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { extractJsonFromText } from "../lib/ai";
 import { workflowToReactFlow } from "../lib/graph";
 import type { Workflow } from "../lib/schema";
 
@@ -72,6 +73,8 @@ describe("/api/compile, /api/execute, /api/resume, /api/runs", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_BASE_URL;
+    delete process.env.OPENAI_MODEL;
     mockGetUser.mockResolvedValue({
       data: {
         user: {
@@ -301,6 +304,208 @@ describe("/api/compile, /api/execute, /api/resume, /api/runs", () => {
     } finally {
       vi.unstubAllGlobals();
       delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_BASE_URL;
+      delete process.env.OPENAI_MODEL;
+    }
+  });
+
+  it("logs provider 503 safely and falls back cleanly with mode=fallback", async () => {
+    process.env.OPENAI_API_KEY = "super-secret-key-do-not-log";
+    process.env.OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+    process.env.OPENAI_MODEL = "gemini-4-hydrogen";
+
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    mockSupabase({
+      from: vi.fn((table: string) => {
+        if (table === "agent_traces") {
+          return { insert: vi.fn().mockResolvedValue({ error: null }) };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ error: { code: 503, message: "High demand" } }),
+          { status: 503 }
+        )
+      )
+    );
+
+    try {
+      const res = await compilePost(
+        new Request("http://localhost/api/compile", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            Authorization: "Bearer ent-token",
+          },
+          body: JSON.stringify({
+            prompt:
+              "If travel expense amount is above $200, require manager approval; on reject send notice; otherwise auto-approve.",
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { status: string; mode: string };
+      expect(json.status).toBe("compiled");
+      expect(json.mode).toBe("fallback");
+      expect(consoleErrorSpy).toHaveBeenCalled();
+      const loggedText = consoleErrorSpy.mock.calls.flat().join(" ");
+      expect(loggedText).toContain("status=503");
+      expect(loggedText).not.toContain("super-secret-key-do-not-log");
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.unstubAllGlobals();
+      delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_BASE_URL;
+      delete process.env.OPENAI_MODEL;
+    }
+  });
+
+  it("extracts JSON wrapped in prose or markdown fences and uses OPENAI_BASE_URL, OPENAI_MODEL, and timeout signal", async () => {
+    const wrapped = `Sure! Here is the compiled workflow:\n\`\`\`json\n${JSON.stringify(expenseWorkflow)}\n\`\`\`\nLet me know if you need changes.`;
+    expect(extractJsonFromText(wrapped)).toEqual(expenseWorkflow);
+
+    process.env.OPENAI_API_KEY = "test-local-key";
+    process.env.OPENAI_BASE_URL = "http://127.0.0.1:3001/v1/";
+    process.env.OPENAI_MODEL = "free-llm-local";
+
+    const traceInsert = vi.fn().mockResolvedValue({ error: null });
+    mockSupabase({
+      from: vi.fn((table: string) => {
+        if (table === "agent_traces") {
+          return { insert: traceInsert };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+    });
+
+    const fetchMock = vi
+      .fn()
+      // Planner: wrapped JSON
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: 'Result:\n```json\n{"complete": true, "questions": []}\n```',
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      )
+      // Builder: rejects response_format with 400, then succeeds on retry without response_format with wrapped JSON
+      .mockResolvedValueOnce(new Response("response_format unsupported", { status: 400 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: wrapped } }] }),
+          { status: 200 }
+        )
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const res = await compilePost(
+        new Request("http://localhost/api/compile", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            Authorization: "Bearer ent-token",
+          },
+          body: JSON.stringify({
+            prompt: "If expense > 200 require manager approval else auto-approve",
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { status: string; mode: string };
+      expect(json.status).toBe("compiled");
+      expect(json.mode).toBe("openai");
+
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:3001/v1/chat/completions");
+      const firstInit = fetchMock.mock.calls[0][1] as RequestInit;
+      expect(firstInit.signal).toBeInstanceOf(AbortSignal);
+      expect(JSON.parse(String(firstInit.body))).toMatchObject({
+        model: "free-llm-local",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_BASE_URL;
+      delete process.env.OPENAI_MODEL;
+    }
+  });
+
+  it("logs provider 503 safely and falls back cleanly with mode=fallback", async () => {
+    process.env.OPENAI_API_KEY = "super-secret-key-do-not-log";
+    process.env.OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+    process.env.OPENAI_MODEL = "gemini-4-hydrogen";
+
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    mockSupabase({
+      from: vi.fn((table: string) => {
+        if (table === "agent_traces") {
+          return { insert: vi.fn().mockResolvedValue({ error: null }) };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }),
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ error: { code: 503, message: "High demand" } }),
+          { status: 503 }
+        )
+      )
+    );
+
+    try {
+      const res = await compilePost(
+        new Request("http://localhost/api/compile", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            Authorization: "Bearer ent-token",
+          },
+          body: JSON.stringify({
+            prompt:
+              "If travel expense amount is above $200, require manager approval; on reject send notice; otherwise auto-approve.",
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { status: string; mode: string };
+      expect(json.status).toBe("compiled");
+      expect(json.mode).toBe("fallback");
+      expect(consoleErrorSpy).toHaveBeenCalled();
+      const loggedText = consoleErrorSpy.mock.calls.flat().join(" ");
+      expect(loggedText).toContain("status=503");
+      expect(loggedText).not.toContain("super-secret-key-do-not-log");
+    } finally {
+      consoleErrorSpy.mockRestore();
+      vi.unstubAllGlobals();
+      delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_BASE_URL;
+      delete process.env.OPENAI_MODEL;
     }
   });
 

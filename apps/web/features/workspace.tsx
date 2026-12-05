@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp, ClipboardList, Globe, Info, LayoutDashboard, Layers3, LogIn, LogOut, Menu, Plus, Settings, Sparkles, User, X } from "lucide-react";
-import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
+import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, REQUESTS_STORAGE_KEY, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
+import { getMaxLeaveDate, LEAVE_DATE_LIMITS, validateLeaveDateRange } from "../lib/date-limits";
 import { AutomationStudio } from "./automation-studio";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
 import { LampToggle } from "./lamp-toggle";
@@ -92,7 +93,7 @@ export function Workspace({
   function saveRequests(next: LeaveRequest[], message: string) {
     setRequests(next);
     try {
-      localStorage.setItem("leaveos-requests-v1", JSON.stringify(next));
+      localStorage.setItem(REQUESTS_STORAGE_KEY, JSON.stringify(next));
       setStorageError("");
       setNotice(message);
     } catch {
@@ -181,7 +182,7 @@ export function Workspace({
           <div className="dialog-actions">{selected.status === "Pending" && <><button className="button button-white" onClick={() => { simulate(selected.team); setModal(null); }}>Check coverage</button><button className="button button-danger" onClick={() => decideRequest(selected.id, "Rejected")}>Reject</button><button className="button button-primary" onClick={() => decideRequest(selected.id, "Approved")}>Approve</button></>}</div>
         </div>}
         {modal.type === "notifications" && <div className="dialog-body"><p className="muted">{pending.length ? "These requests are waiting for review." : "You’re all caught up."}</p>{pending.map(request => <button key={request.id} className="notification" onClick={() => openRequest(request)}><Avatar name={request.name} color={request.color} /><span><strong>{request.name}</strong><small>{request.type} · {shortDate(request.start)}</small></span><ArrowRight size={16} /></button>)}</div>}
-        {modal.type === "about" && <div className="dialog-body"><p>Northstar Studio is a demo organization with 48 employees across three teams. The dashboard uses a fixed June 2026 snapshot so you can reproduce a staffing scenario.</p><p>Requests and preferences are saved in this browser. Approvals update the demo data and calendar locally.</p></div>}
+        {modal.type === "about" && <div className="dialog-body"><p>Northstar Studio is a demo organization with 48 employees across three teams.</p><p>Requests and preferences are saved in this browser. Approvals update the demo data and calendar locally.</p></div>}
         {modal.type === "reset" && <div className="dialog-body"><p>This removes requests and decisions you added in this browser and restores the sample data.</p><div className="dialog-actions"><button className="button button-white" onClick={() => setModal(null)}>Cancel</button><button className="button button-primary" onClick={() => saveRequests(demoRequests, "Demo requests restored.")}>Reset requests</button></div></div>}
       </div>}
     </dialog>
@@ -192,8 +193,14 @@ export function Workspace({
 }
 
 function NewRequestForm({ onSubmit, onCancel }: { onSubmit: (request: LeaveRequest) => void; onCancel: () => void }) {
-  const [start, setStart] = useState(demoToday);
-  const [end, setEnd] = useState(demoToday);
+  const initialDate =
+    demoToday >= LEAVE_DATE_LIMITS.MIN_DATE && demoToday <= LEAVE_DATE_LIMITS.MAX_DATE
+      ? demoToday
+      : LEAVE_DATE_LIMITS.MIN_DATE;
+  const [leaveType, setLeaveType] = useState(leaveTypes[0]);
+  const [start, setStart] = useState(initialDate);
+  const [end, setEnd] = useState(initialDate);
+  const maxDate = getMaxLeaveDate(leaveType);
   const days = dayCount(start, end);
   const [error, setError] = useState("");
 
@@ -201,17 +208,28 @@ function NewRequestForm({ onSubmit, onCancel }: { onSubmit: (request: LeaveReque
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name")).trim();
+    const dateErrors = validateLeaveDateRange({ start, end, leaveType });
+    if (dateErrors.length > 0) {
+      setError(dateErrors[0]);
+      return;
+    }
     if (!name || days < 1 || days > 260) {
       setError("Enter an employee name and choose dates spanning 1–260 working days.");
       return;
     }
-    onSubmit({ id: "LV-" + crypto.randomUUID().slice(0, 8), name, start, end, team: form.get("team") as Team, type: String(form.get("type")), status: "Pending", color: "mint", note: String(form.get("note")).trim() });
+    onSubmit({ id: "LV-" + crypto.randomUUID().slice(0, 8), name, start, end, team: form.get("team") as Team, type: leaveType, status: "Pending", color: "mint", note: String(form.get("note")).trim() });
   }
 
   return <form className="dialog-body fields" onSubmit={submit}>
     <label>Employee name<input name="name" defaultValue="Alex Morgan" maxLength={80} required /></label>
-    <div className="form-row"><label>Team<select name="team" defaultValue="Operations">{teams.map(option => <option key={option}>{option}</option>)}</select></label><label>Leave type<select name="type">{leaveTypes.map(option => <option key={option}>{option}</option>)}</select></label></div>
-    <div className="form-row"><label>Start date<input type="date" name="start" min="2026-01-01" max="2027-12-31" value={start} onChange={event => { setStart(event.target.value); if (event.target.value > end) setEnd(event.target.value); }} required /></label><label>End date<input type="date" name="end" min={start || "2026-01-01"} max="2027-12-31" value={end} onChange={event => setEnd(event.target.value)} required /></label></div>
+    <div className="form-row"><label>Team<select name="team" defaultValue="Operations">{teams.map(option => <option key={option}>{option}</option>)}</select></label><label>Leave type<select name="type" value={leaveType} onChange={event => {
+      const nextType = event.target.value;
+      const nextMax = getMaxLeaveDate(nextType);
+      setLeaveType(nextType);
+      if (start > nextMax) setStart(nextMax);
+      if (end > nextMax) setEnd(nextMax);
+    }}>{leaveTypes.map(option => <option key={option}>{option}</option>)}</select></label></div>
+    <div className="form-row"><label>Start date<input type="date" name="start" min={LEAVE_DATE_LIMITS.MIN_DATE} max={maxDate} value={start} onChange={event => { setStart(event.target.value); if (event.target.value > end) setEnd(event.target.value); }} required /></label><label>End date<input type="date" name="end" min={start || LEAVE_DATE_LIMITS.MIN_DATE} max={maxDate} value={end} onChange={event => setEnd(event.target.value)} required /></label></div>
     <p className="muted form-hint" aria-live="polite">{days === 0 ? "0 working days · Weekend only — pick a weekday" : `${days} ${days === 1 ? "working day" : "working days"} · Monday to Friday`}</p>
     <label>Notes (optional)<textarea name="note" maxLength={400} rows={3} placeholder="Add context for the reviewer" /></label>
     {error && <p className="warning-banner" role="alert">{error}</p>}

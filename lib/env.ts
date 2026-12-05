@@ -89,7 +89,28 @@ export function getSmtpEnv(): SmtpEnv {
   return cachedSmtpEnv;
 }
 
+export interface AiConfig {
+  apiKey: string | null;
+  baseUrl: string;
+  model: string;
+  timeoutMs: number;
+}
+
+export function getAiConfig(): AiConfig {
+  const apiKey = process.env.OPENAI_API_KEY?.trim() || null;
+  const rawBaseUrl =
+    process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1";
+  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+
+  return {
+    apiKey,
+    baseUrl,
+    model,
+    timeoutMs: 30_000,
+  };
+}
+
 export function getOptionalOpenAiKey(): string | null {
-  const raw = process.env.OPENAI_API_KEY?.trim();
-  return raw && raw.length > 0 ? raw : null;
+  return getAiConfig().apiKey;
 }

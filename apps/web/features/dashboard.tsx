@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, TriangleAlert, Users, X } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { availability, demoToday, projection, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
+import { availability, demoToday, demoYesterday, projection, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
 
 export type Page = "overview" | "requests" | "calendar" | "simulator" | "policies" | "studio" | "settings";
 
@@ -36,7 +36,7 @@ export function RequestTable({ requests, onOpen, onDecide }: { requests: LeaveRe
 
 export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: { requests: LeaveRequest[]; navigate: (page: Page) => void; onOpen: (request: LeaveRequest) => void; onSimulate: (team: Team) => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
   const today = projection(demoToday, requests);
-  const yesterday = projection("2026-06-24", requests);
+  const yesterday = projection(demoYesterday, requests);
   const difference = today - yesterday;
   const pending = requests.filter(request => request.status === "Pending");
   const currentWeek = workDates.slice(5);
@@ -62,7 +62,7 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
     <div className="dashboard-grid">
       <CapacityChart requests={requests} />
       <section className="card insights">
-        <div className="insights-head"><div className="section-label"><span className="live-dot" /> Coverage watch</div><h2>Needs attention</h2><p>Staffing signals for 22–26 June.</p></div>
+        <div className="insights-head"><div className="section-label"><span className="live-dot" /> Coverage watch</div><h2>Needs attention</h2><p>Staffing signals for {shortDate(currentWeek[0])} – {shortDate(currentWeek[currentWeek.length - 1])}.</p></div>
         <div className="team-bars" aria-label="Today's team availability">
           {teams.map(team => {
             const count = availability(team, demoToday, requests);
