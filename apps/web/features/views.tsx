@@ -61,7 +61,7 @@ export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (tea
       <div className="sim-chart-wrap"><div className="sim-chart" role="img" aria-label={`Projected ${team} coverage: ${comparison.map(day => `${day.label} ${day.after} of ${scenario.headcount}`).join(", ")}. Target ${target}.`}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 170 }}>
           <ComposedChart data={comparison} margin={{ top: 10, left: 0, right: 14, bottom: 0 }}>
-            <defs><linearGradient id="sim-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.22} /><stop offset="100%" stopColor="var(--chart)" stopOpacity={0.02} /></linearGradient></defs>
+            <defs><linearGradient id="sim-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.34} /><stop offset="55%" stopColor="var(--chart-alt)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: "var(--muted)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
             <YAxis domain={[0, scenario.headcount]} allowDecimals={false} tickLine={false} axisLine={false} tickMargin={8} width={34} tick={{ fill: "var(--muted)", fontSize: 11 }} />

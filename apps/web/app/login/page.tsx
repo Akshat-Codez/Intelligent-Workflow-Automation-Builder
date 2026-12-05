@@ -4,8 +4,12 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Layers3, Lock } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
+import { LampToggle } from "../../features/lamp-toggle";
+import { BlurSettle, GlyphHeadline } from "../../features/leaveos-motion";
+import { useThemePreference } from "../../features/use-theme";
 
 export default function LoginPage() {
+  const { theme, toggleTheme } = useThemePreference();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -39,7 +43,7 @@ export default function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="public-shell">
+      <div className="public-shell" data-theme={theme}>
         <a className="skip-link" href="#login-form">Skip to sign-in form</a>
         <header className="public-header">
           <div className="public-container public-header-inner">
@@ -48,6 +52,7 @@ export default function LoginPage() {
               <span>Leave<span className="brand-accent">OS</span></span>
             </Link>
             <div className="public-actions">
+              <LampToggle theme={theme} onToggle={toggleTheme} />
               <Link className="button button-white" href="/landing">Product overview</Link>
               <Link className="button button-primary" href="/">Demo workspace <ArrowRight size={15} /></Link>
             </div>
@@ -64,10 +69,12 @@ export default function LoginPage() {
             <section className="auth-panel" aria-label="Workspace overview">
               <div>
                 <span className="landing-kicker"><Lock size={13} aria-hidden="true" /> Workspace access</span>
-                <h1>Sign in to LeaveOS</h1>
-                <p>
-                  Connect leave approvals with live team coverage, staffing targets, and what-if scenario planning.
-                </p>
+                <GlyphHeadline text="Sign in to LeaveOS" speedMs={22} />
+                <BlurSettle delay={0.1}>
+                  <p>
+                    Connect leave approvals with live team coverage, staffing targets, and what-if scenario planning.
+                  </p>
+                </BlurSettle>
               </div>
               <ul className="auth-list">
                 <li><CheckCircle2 size={16} aria-hidden="true" /> Review and decide pending leave requests</li>

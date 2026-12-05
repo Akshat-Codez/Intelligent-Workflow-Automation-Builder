@@ -6,6 +6,8 @@ import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, Circl
 import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
 import { LampToggle } from "./lamp-toggle";
+import { BlurSettle, GlyphHeadline } from "./leaveos-motion";
+import { useThemePreference } from "./use-theme";
 import { Calendar, Policies, Requests, Simulator } from "./views";
 
 const nav = [
@@ -36,7 +38,7 @@ export function Workspace() {
   const [page, setPage] = useState<Page>("overview");
   const [requests, setRequests] = useState(demoRequests);
   const [team, setTeam] = useState<Team>("Product Design");
-  const [theme, setTheme] = useState("light");
+  const { theme, changeTheme, toggleTheme, storageError: themeStorageError } = useThemePreference();
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -50,10 +52,6 @@ export function Workspace() {
     window.addEventListener("hashchange", sync);
     try {
       setRequests(readStoredRequests());
-      const savedTheme = localStorage.getItem("leaveos-theme");
-      const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : "light";
-      setTheme(initialTheme);
-      document.documentElement.dataset.theme = initialTheme;
     } catch {
       setStorageError("Saved demo settings could not be loaded. The default workspace is displayed.");
     }
@@ -88,12 +86,6 @@ export function Workspace() {
       setStorageError("Changes are available for this session. The browser could not save them.");
     }
     setModal(null);
-  }
-
-  function changeTheme(next: string) {
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("leaveos-theme", next); } catch { setStorageError("The browser could not save your theme preference."); }
   }
 
   function decideRequest(id: string, status: "Approved" | "Rejected") {
@@ -134,13 +126,13 @@ export function Workspace() {
     <div className="main-shell">
       <header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button>
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{meta.label}</strong></div>
-        <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><LampToggle theme={theme} onToggle={() => changeTheme(theme === "dark" ? "light" : "dark")} /><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
+        <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><LampToggle theme={theme} onToggle={toggleTheme} /><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
       </header>
       <main className="main-content" id="main-content" tabIndex={-1}>
-        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div>
+        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)}</div><GlyphHeadline key={page} text={meta.title} speedMs={16} /><BlurSettle key={`${page}-sub`} delay={0.06}><p>{meta.subtitle}</p></BlurSettle></div>
           <button className="button button-primary" onClick={() => setModal({ type: "new" })}><Plus size={18} /> New request</button>
         </div>
-        {storageError && <p className="warning-banner" role="alert">{storageError}</p>}
+        {(storageError || themeStorageError) && <p className="warning-banner" role="alert">{storageError || themeStorageError}</p>}
         {!ready ? <div className="card loading" role="status">Loading workspace…</div> : <AnimatePresence mode="wait">
           <motion.div key={page} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
             {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} onDecide={decideRequest} />}

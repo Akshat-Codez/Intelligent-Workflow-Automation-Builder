@@ -54,7 +54,7 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
     availability(team, date, requests) - requests.filter(request => request.team === team && request.status === "Pending" && request.start <= date && request.end >= date).length < scenarios[team].minimum));
   return <>
     <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, detail, icon: Icon, tone, change: Change }, index) =>
-      <motion.article className="card metric" key={name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}><div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={19} strokeWidth={1.8} /></span><span>{name}</span></div>
+      <motion.article className={`card metric metric-${tone}`} key={name} initial={{ opacity: 0, y: 12, rotate: (index - 1.5) * 1.4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.28, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}><div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={19} strokeWidth={1.8} /></span><span>{name}</span></div>
         <div className="metric-value">{value} {unit && <span>{unit}</span>}</div>
         <div className={`metric-caption ${Change ? difference > 0 ? "positive" : "negative" : ""}`}>{Change && <Change size={14} />}{detail}</div>
         {name === "Available today" && <div className="metric-bar" aria-hidden="true"><motion.span className="metric-bar-fill" style={{ width: `${Math.round(today / 48 * 100)}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.45, delay: 0.15, ease: [0.22, 1, 0.36, 1] }} /></div>}
@@ -105,7 +105,7 @@ function CapacityChart({ requests }: { requests: LeaveRequest[] }) {
     <div className="chart" role="img" aria-label={`${team} availability, ${period.toLowerCase()}: ${data.map(day => day.name + " " + day.rate + "%").join(", ")}. Staffing target ${Math.round(target / total * 100)}%.`}>
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 540, height: 205 }}>
         <ComposedChart data={data} margin={{ top: 11, left: 0, right: 14, bottom: 2 }}>
-          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.34} /><stop offset="55%" stopColor="var(--accent)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--accent)" stopOpacity={0.02} /></linearGradient></defs>
+          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.36} /><stop offset="55%" stopColor="var(--chart-alt)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--line)" />
           <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
           <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={45} tick={{ fill: "var(--muted)", fontSize: 11 }} />
