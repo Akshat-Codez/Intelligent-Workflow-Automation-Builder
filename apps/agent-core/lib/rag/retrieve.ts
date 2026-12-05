@@ -1,7 +1,6 @@
 import { embed } from "ai";
-import { openai } from "@ai-sdk/openai";
 import { db, errMsg } from "../db";
-import { EMBEDDING_MODEL } from "./ingest";
+import { getEmbeddingSpec } from "../ai";
 
 export type PolicyMatch = {
   id: number;
@@ -43,9 +42,11 @@ export async function retrievePolicyContext(
   const category = opts.category ?? null;
 
   try {
+    const embedSpec = getEmbeddingSpec("query");
     const { embedding } = await embed({
-      model: openai.embedding(EMBEDDING_MODEL),
+      model: embedSpec.model,
       value: query,
+      providerOptions: embedSpec.providerOptions,
     });
 
     const { data, error } = await db.rpc("match_policy_chunks", {

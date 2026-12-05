@@ -3,7 +3,7 @@
 Complete **Agents + Engine + pgvector RAG + Workflow Execution** backend inside `apps/agent-core/`.
 
 ## Quick Setup
-1. Copy `.env.example` to `.env.local` and fill in `OPENAI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`.
+1. Copy `.env.example` to `.env.local` and fill in `GEMINI_API_KEY` (default, uses `gemini-2.5-flash` + `gemini-embedding-001` at 1536 dims), `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. (`OPENAI_API_KEY` is also supported as an optional fallback.)
 2. Run [`supabase/schema.sql`](./supabase/schema.sql) in **Supabase -> SQL Editor**.
 3. Run offline engine + execution + RAG chunker tests:
    ```bash
@@ -45,7 +45,7 @@ Complete **Agents + Engine + pgvector RAG + Workflow Execution** backend inside 
 - `POST /api/executions/[id]/approve` -> `{ decision: "approve" | "reject", comment? }` -> resumes execution & returns `{ execution, pendingApproval }`
 
 ### 3. RAG Policy Store (`pgvector`)
-- `POST /api/rag/documents` -> `{ title, content, category?, source?, metadata? }` (chunks + embeds with `text-embedding-3-small`)
+- `POST /api/rag/documents` -> `{ title, content, category?, source?, metadata? }` (chunks + embeds with `gemini-embedding-001` @ 1536 dims)
 - `GET /api/rag/documents` -> lists ingested policy docs
 - `DELETE /api/rag/documents/[id]` -> deletes document & cascading chunks
 - `POST /api/rag/search` -> `{ query, topK?, threshold?, category? }` -> `{ matches, formattedContext, warning? }`

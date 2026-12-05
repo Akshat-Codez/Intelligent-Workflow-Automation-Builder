@@ -1,18 +1,25 @@
 import { NextResponse } from "next/server";
+import { getActiveAiProvider } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const openaiConfigured = Boolean(process.env.OPENAI_API_KEY);
+  const activeAiProvider = getActiveAiProvider();
+  const geminiConfigured = Boolean(
+    process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()
+  );
+  const openaiConfigured = Boolean(process.env.OPENAI_API_KEY?.trim());
   const supabaseConfigured = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   );
 
   return NextResponse.json({
     ok: true,
     service: "agent-core",
-    ready: openaiConfigured && supabaseConfigured,
+    ready: Boolean(activeAiProvider) && supabaseConfigured,
+    activeAiProvider,
     env: {
+      geminiConfigured,
       openaiConfigured,
       supabaseConfigured,
     },

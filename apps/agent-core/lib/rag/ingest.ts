@@ -1,9 +1,7 @@
 import { embedMany } from "ai";
-import { openai } from "@ai-sdk/openai";
 import { db } from "../db";
+import { getEmbeddingSpec } from "../ai";
 import { chunkText } from "./chunker";
-
-export const EMBEDDING_MODEL = "text-embedding-3-small";
 
 export type IngestInput = {
   title: string;
@@ -31,9 +29,11 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
     throw new Error("Document content produced zero chunks");
   }
 
+  const embedSpec = getEmbeddingSpec("document");
   const { embeddings } = await embedMany({
-    model: openai.embedding(EMBEDDING_MODEL),
+    model: embedSpec.model,
     values: chunks,
+    providerOptions: embedSpec.providerOptions,
   });
 
   const { data: doc, error: docError } = await db

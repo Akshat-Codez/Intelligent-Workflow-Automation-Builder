@@ -1,6 +1,6 @@
 import { generateObject } from "ai";
-import { openai } from "@ai-sdk/openai";
 import { BuilderOutput, type Workflow } from "../engine/schema";
+import { getBuilderModel } from "../ai";
 import type { Plan, TokenUsage } from "./planner";
 
 const SYSTEM = `You convert a process into a workflow graph.
@@ -38,7 +38,7 @@ export async function buildWorkflow(input: {
     : "";
 
   const { object, usage } = await generateObject({
-    model: openai("gpt-4o"),
+    model: getBuilderModel(),
     schema: BuilderOutput,
     temperature: 0.1,
     system: SYSTEM,

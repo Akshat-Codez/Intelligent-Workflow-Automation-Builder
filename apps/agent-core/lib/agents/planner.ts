@@ -1,6 +1,6 @@
 import { generateObject } from "ai";
-import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
+import { getPlannerModel } from "../ai";
 
 export const Plan = z.object({
   steps: z.array(
@@ -33,7 +33,7 @@ export async function planProcess(text: string, policyContext = ""): Promise<Pla
     : "";
 
   const { object, usage } = await generateObject({
-    model: openai("gpt-4o-mini"),
+    model: getPlannerModel(),
     schema: Plan,
     temperature: 0.1,
     system:
