@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp, ClipboardList, Info, LayoutDashboard, Layers3, Menu, Plus, Settings, X } from "lucide-react";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp, ClipboardList, Globe, Info, LayoutDashboard, Layers3, LogIn, Menu, Plus, Settings, X } from "lucide-react";
 import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
+import { LampToggle } from "./lamp-toggle";
 import { Calendar, Policies, Requests, Simulator } from "./views";
 
 const nav = [
@@ -35,7 +36,7 @@ export function Workspace() {
   const [page, setPage] = useState<Page>("overview");
   const [requests, setRequests] = useState(demoRequests);
   const [team, setTeam] = useState<Team>("Product Design");
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -50,7 +51,7 @@ export function Workspace() {
     try {
       setRequests(readStoredRequests());
       const savedTheme = localStorage.getItem("leaveos-theme");
-      const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : "dark";
+      const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : "light";
       setTheme(initialTheme);
       document.documentElement.dataset.theme = initialTheme;
     } catch {
@@ -125,13 +126,15 @@ export function Workspace() {
       <div className="side-bottom">
         <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}>{page === "settings" && <motion.span layoutId="nav-active-pill" className="nav-active-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />}<Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
         <button className="nav-item" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><CircleHelp size={18} strokeWidth={1.8} /><span>About this demo</span></button>
+        <a className="nav-item" href="/landing"><Globe size={18} strokeWidth={1.8} /><span>Product overview</span></a>
+        <a className="nav-item" href="/login"><LogIn size={18} strokeWidth={1.8} /><span>Sign in</span></a>
         <div className="profile"><Avatar name="Alex Morgan" /><span><strong>Alex Morgan</strong><small>Operations Manager</small></span></div>
       </div>
     </aside>
     <div className="main-shell">
       <header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button>
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{meta.label}</strong></div>
-        <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
+        <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><LampToggle theme={theme} onToggle={() => changeTheme(theme === "dark" ? "light" : "dark")} /><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
       </header>
       <main className="main-content" id="main-content" tabIndex={-1}>
         <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div>

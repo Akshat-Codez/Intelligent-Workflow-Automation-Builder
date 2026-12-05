@@ -69,7 +69,7 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: 
             const { headcount, minimum } = scenarios[team];
             const state = count < minimum ? "low" : count === minimum ? "near" : "";
             return <div className="team-bar-row" key={team}>
-              <div className="team-bar-meta"><strong>{team}</strong><span>{count}/{headcount}</span></div>
+              <div className="team-bar-meta"><strong>{team}</strong><span>{state === "low" ? "Below target · " : state === "near" ? "At target · " : ""}{count}/{headcount}</span></div>
               <div className="team-bar-track"><motion.span className={`team-bar-fill ${state}`} style={{ width: `${Math.round(count / headcount * 100)}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.4, delay: 0.12, ease: [0.22, 1, 0.36, 1] }} /></div>
             </div>;
           })}

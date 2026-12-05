@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CalendarDays, ChevronDown, RotateCcw, Search } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronDown, RotateCcw, Search, TriangleAlert } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { availability, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
 import { RequestTable } from "./dashboard";
@@ -28,7 +28,7 @@ export function Calendar({ requests }: { requests: LeaveRequest[] }) {
       <tbody>{teams.map(team => <tr key={team}><th scope="row">{team}</th>{dates.map(date => {
         const count = availability(team, date, requests);
         const low = count < scenarios[team].minimum;
-        return <td key={date}><span className={`coverage-chip ${low ? "low" : ""}`} aria-label={`${count} of ${scenarios[team].headcount} available${low ? ", below target" : ""}`}>{count}/{scenarios[team].headcount}</span></td>;
+        return <td key={date}><span className={`coverage-chip ${low ? "low" : ""}`} aria-label={`${count} of ${scenarios[team].headcount} available${low ? ", below target" : ""}`}>{low && <TriangleAlert size={12} aria-hidden="true" />}{count}/{scenarios[team].headcount}</span></td>;
       })}</tr>)}</tbody></table></div>
     <p className="view-note"><CalendarDays size={16} /> Amber cells indicate availability below the team’s staffing target.</p>
   </section>;
@@ -56,7 +56,7 @@ export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (tea
       <fieldset><legend>Include pending requests</legend>{pending.length ? pending.map(request => <label className="check" key={request.id}><input type="checkbox" checked={included.includes(request.id)} onChange={event => setIncluded(event.target.checked ? [...included, request.id] : included.filter(id => id !== request.id))} /><span><strong>{request.name}</strong><small>{shortDate(request.start)} – {shortDate(request.end)}</small></span></label>) : <p className="muted">No pending requests overlap this week.</p>}</fieldset>
       <button className="button button-white" onClick={reset}><RotateCcw size={15} /> Reset scenario</button></div>
     </section>
-    <section className="card"><div className="section-head"><div><h2>Projected coverage</h2><p>22–26 June 2026 · {team}</p></div><span className={`coverage-chip ${gaps ? "low" : ""}`} aria-live="polite">{gaps} {gaps === 1 ? "day" : "days"} below target</span></div>
+    <section className="card"><div className="section-head"><div><h2>Projected coverage</h2><p>22–26 June 2026 · {team}</p></div><span className={`coverage-chip ${gaps ? "low" : ""}`} aria-live="polite">{gaps > 0 && <TriangleAlert size={12} aria-hidden="true" />}{gaps} {gaps === 1 ? "day" : "days"} below target</span></div>
       <div className="chart-toolbar"><div className="chart-legend"><span><i className="legend-solid" /> Projected</span><span><i className="legend-current" /> Current</span><span><i className="legend-dash" /> Target ({target})</span></div></div>
       <div className="sim-chart-wrap"><div className="sim-chart" role="img" aria-label={`Projected ${team} coverage: ${comparison.map(day => `${day.label} ${day.after} of ${scenario.headcount}`).join(", ")}. Target ${target}.`}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 170 }}>
@@ -73,7 +73,7 @@ export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (tea
         </ResponsiveContainer>
       </div></div>
       <div className="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Current</th><th scope="col">Projected</th><th scope="col">Target</th></tr></thead>
-      <tbody>{comparison.map(({ date, before, after }) => <tr key={date}><th scope="row">{shortDate(date)}</th><td>{before}</td><td><span className={`coverage-chip ${after < target ? "low" : ""}`}>{after}</span></td><td>{target}</td></tr>)}</tbody></table></div>
+      <tbody>{comparison.map(({ date, before, after }) => <tr key={date}><th scope="row">{shortDate(date)}</th><td>{before}</td><td><span className={`coverage-chip ${after < target ? "low" : ""}`}>{after < target && <TriangleAlert size={12} aria-hidden="true" />}{after}</span></td><td>{target}</td></tr>)}</tbody></table></div>
       <p className="view-note">Estimates use the demo roster and approved absences. Scenario changes apply only to this comparison.</p>
     </section>
   </div>;
