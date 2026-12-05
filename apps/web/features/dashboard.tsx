@@ -107,10 +107,10 @@ function CapacityChart({ requests }: { requests: LeaveRequest[] }) {
         <ComposedChart data={data} margin={{ top: 11, left: 0, right: 14, bottom: 2 }}>
           <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.36} /><stop offset="55%" stopColor="var(--chart-alt)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
-          <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={45} tick={{ fill: "var(--muted)", fontSize: 11 }} />
+          <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
+          <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={45} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
           <Tooltip cursor={{ stroke: "var(--chart)", strokeDasharray: "3 4" }} content={({ active, payload, label }) => active && payload?.length ? <div className="chart-tip"><strong>{label}</strong><div>{payload[0].payload.available} of {total} available ({payload[0].value}%)</div></div> : null} />
-          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.6} fill="url(#availability-fill)" dot={{ fill: "var(--surface)", stroke: "var(--chart)", strokeWidth: 2, r: 3.4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.6} fill="url(#availability-fill)" dot={{ fill: "var(--surface-elevated)", stroke: "var(--chart)", strokeWidth: 2, r: 3.4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
           <ReferenceLine y={target / total * 100} stroke="var(--target)" strokeDasharray="5 5" strokeWidth={1.5} />
         </ComposedChart>
       </ResponsiveContainer>

@@ -44,13 +44,13 @@ const capabilities = [
 ] as const;
 
 export default function LandingPage() {
-  const { theme, toggleTheme } = useThemePreference();
+  const { theme, mounted, toggleTheme } = useThemePreference();
   const availableToday = projection(demoToday, demoRequests);
   const pendingCount = demoRequests.filter(r => r.status === "Pending").length;
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="public-shell" data-theme={theme}>
+      <div className="public-shell" data-theme={mounted ? theme : undefined}>
         <a className="skip-link" href="#landing-main">Skip to content</a>
         <header className="public-header">
           <div className="public-container public-header-inner">

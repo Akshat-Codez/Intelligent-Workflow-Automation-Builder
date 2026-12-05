@@ -9,7 +9,7 @@ import { BlurSettle, GlyphHeadline } from "../../features/leaveos-motion";
 import { useThemePreference } from "../../features/use-theme";
 
 export default function LoginPage() {
-  const { theme, toggleTheme } = useThemePreference();
+  const { theme, mounted, toggleTheme } = useThemePreference();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -43,7 +43,7 @@ export default function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="public-shell" data-theme={theme}>
+      <div className="public-shell" data-theme={mounted ? theme : undefined}>
         <a className="skip-link" href="#login-form">Skip to sign-in form</a>
         <header className="public-header">
           <div className="public-container public-header-inner">

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Plan team coverage and manage leave in the LeaveOS demo workspace.",
 };
 
-const themeInitScript = `try{var t=localStorage.getItem("leaveos-theme");document.documentElement.dataset.theme=(t==="dark"||t==="light")?t:"light";}catch(e){document.documentElement.dataset.theme="light";}`;
+const themeInitScript = `try{var t=localStorage.getItem("leaveos-theme");var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=(t==="dark"||t==="light")?t:m;}catch(e){document.documentElement.dataset.theme="light";}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

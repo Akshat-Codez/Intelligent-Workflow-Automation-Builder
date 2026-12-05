@@ -63,10 +63,10 @@ export function Simulator({ team, onTeam, requests }: { team: Team; onTeam: (tea
           <ComposedChart data={comparison} margin={{ top: 10, left: 0, right: 14, bottom: 0 }}>
             <defs><linearGradient id="sim-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.34} /><stop offset="55%" stopColor="var(--chart-alt)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
             <CartesianGrid vertical={false} stroke="var(--line)" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: "var(--muted)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
-            <YAxis domain={[0, scenario.headcount]} allowDecimals={false} tickLine={false} axisLine={false} tickMargin={8} width={34} tick={{ fill: "var(--muted)", fontSize: 11 }} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
+            <YAxis domain={[0, scenario.headcount]} allowDecimals={false} tickLine={false} axisLine={false} tickMargin={8} width={34} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
             <Tooltip cursor={{ stroke: "var(--chart)", strokeDasharray: "3 4" }} content={({ active, payload, label }) => active && payload?.length ? <div className="chart-tip"><strong>{label}</strong><div>Current: {payload[0].payload.before} · Projected: {payload[0].payload.after}</div></div> : null} />
-            <Area type="monotone" dataKey="after" stroke="var(--chart)" strokeWidth={2.5} fill="url(#sim-fill)" dot={{ fill: "var(--surface)", stroke: "var(--chart)", strokeWidth: 2, r: 3.2 }} isAnimationActive={false} />
+            <Area type="monotone" dataKey="after" stroke="var(--chart)" strokeWidth={2.5} fill="url(#sim-fill)" dot={{ fill: "var(--surface-elevated)", stroke: "var(--chart)", strokeWidth: 2, r: 3.2 }} isAnimationActive={false} />
             <Line type="monotone" dataKey="before" stroke="var(--blue-ink)" strokeWidth={1.8} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
             <ReferenceLine y={target} stroke="var(--target)" strokeDasharray="5 5" strokeWidth={1.5} />
           </ComposedChart>

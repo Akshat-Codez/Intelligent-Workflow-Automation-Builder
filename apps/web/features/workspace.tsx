@@ -38,7 +38,7 @@ export function Workspace() {
   const [page, setPage] = useState<Page>("overview");
   const [requests, setRequests] = useState(demoRequests);
   const [team, setTeam] = useState<Team>("Product Design");
-  const { theme, changeTheme, toggleTheme, storageError: themeStorageError } = useThemePreference();
+  const { theme, preference, mounted, changeTheme, toggleTheme, storageError: themeStorageError } = useThemePreference();
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -102,7 +102,7 @@ export function Workspace() {
   const selected = modal?.type === "request" ? requests.find(request => request.id === modal.id) : null;
   const meta = content[page];
 
-  return <MotionConfig reducedMotion="user"><div className="app-shell" data-theme={theme}>
+  return <MotionConfig reducedMotion="user"><div className="app-shell" data-theme={mounted ? theme : undefined}>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
     {menuOpen && <button className="nav-overlay" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}
     <aside className={`sidebar ${menuOpen ? "is-open" : ""}`}>
@@ -140,7 +140,7 @@ export function Workspace() {
             {page === "calendar" && <Calendar requests={requests} />}
             {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
             {page === "policies" && <Policies />}
-            {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={theme === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}>Dark</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
+            {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={preference === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={preference === "dark"} onClick={() => changeTheme("dark")}>Dark</button><button aria-pressed={preference === "system"} onClick={() => changeTheme("system")}>System</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
           </motion.div>
         </AnimatePresence>}
       </main>

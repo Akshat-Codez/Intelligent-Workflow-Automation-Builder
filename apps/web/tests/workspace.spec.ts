@@ -85,3 +85,33 @@ test("opens notifications and sample policies, then restores demo requests", asy
   await page.getByRole("link", { name: /Leave requests/ }).click();
   await expect(page.getByRole("row", { name: /Priya Sharma/ })).toContainText("Pending review");
 });
+
+test("applies Obsidian & Champagne dark mode across workspace, landing, and login", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/landing");
+  await expect(page.locator(".public-shell")).toHaveAttribute("data-theme", "dark");
+  const landingColors = await page.locator(".public-shell").evaluate(el => {
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundColor, fg: s.color };
+  });
+  expect(landingColors.bg).toBe("rgb(18, 20, 18)");
+  expect(landingColors.fg).toBe("rgb(244, 240, 230)");
+
+  await page.goto("/login");
+  await expect(page.locator(".public-shell")).toHaveAttribute("data-theme", "dark");
+  await page.getByLabel("Work email").fill("alex@northstar.studio");
+  const loginPrimaryBg = await page.getByRole("button", { name: "Sign in" }).evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(loginPrimaryBg).toBe("rgb(198, 170, 118)");
+  await page.getByRole("button", { name: /Pull cord to switch to day mode/ }).click();
+  await expect(page.locator(".public-shell")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByLabel("Work email")).toHaveValue("alex@northstar.studio");
+
+  await page.goto("/");
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: /Pull cord to switch to night mode/ }).click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+  const sidebarBg = await page.locator(".sidebar").evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(sidebarBg).toBe("rgb(37, 41, 35)");
+  await page.reload();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
+});
