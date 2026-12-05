@@ -1,5 +1,5 @@
-import { Workspace } from "../features/workspace";
+import { AuthGate } from "../features/auth-gate";
 
 export default function Home() {
-  return <Workspace />;
+  return <AuthGate />;
 }

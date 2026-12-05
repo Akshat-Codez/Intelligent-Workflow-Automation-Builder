@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, ClipboardList, Clock3, TriangleAlert, Users } from "lucide-react";
+import { motion } from "motion/react";
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, TriangleAlert, Users, X } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { availability, demoToday, projection, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
 
@@ -15,19 +16,25 @@ export function Status({ status }: { status: LeaveRequest["status"] }) {
   return <span className={`status ${status.toLowerCase()}`}><i />{status === "Pending" ? "Pending review" : status}</span>;
 }
 
-export function RequestTable({ requests, onOpen }: { requests: LeaveRequest[]; onOpen: (request: LeaveRequest) => void }) {
+export function RequestTable({ requests, onOpen, onDecide }: { requests: LeaveRequest[]; onOpen: (request: LeaveRequest) => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
   if (requests.length === 0) return <div className="empty"><ClipboardList size={24} /><strong>No requests found</strong><p>Try changing your search or status filter.</p></div>;
   return <div className="table-wrap"><table className="request-table">
-    <thead><tr><th scope="col">Employee</th><th scope="col" className="desktop-detail">Leave type</th><th scope="col" className="desktop-detail">Dates</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Details</span></th></tr></thead>
+    <thead><tr><th scope="col">Employee</th><th scope="col" className="desktop-detail">Leave type</th><th scope="col" className="desktop-detail">Dates</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
     <tbody>{requests.map(request => <tr key={request.id}>
       <td><button className="person" onClick={() => onOpen(request)}><Avatar name={request.name} color={request.color} /><span><strong>{request.name}</strong><small>{request.team}</small><small className="mobile-detail">{request.type} · {shortDate(request.start)}{request.end !== request.start && ` – ${shortDate(request.end)}`}</small></span></button></td>
       <td className="desktop-detail">{request.type}</td><td className="date-cell desktop-detail">{shortDate(request.start)}{request.end !== request.start && ` – ${shortDate(request.end)}`}</td>
-      <td><Status status={request.status} /></td><td><button className="icon-button row-arrow" aria-label={`Review request from ${request.name}`} onClick={() => onOpen(request)}><ArrowRight size={16} /></button></td>
+      <td><Status status={request.status} /></td><td><div className="row-actions">
+        {onDecide && request.status === "Pending" && <>
+          <button className="icon-button row-arrow row-action-approve desktop-detail" title={`Approve ${request.name}`} aria-label={`Approve request from ${request.name}`} onClick={() => onDecide(request.id, "Approved")}><Check size={15} /></button>
+          <button className="icon-button row-arrow row-action-reject desktop-detail" title={`Reject ${request.name}`} aria-label={`Reject request from ${request.name}`} onClick={() => onDecide(request.id, "Rejected")}><X size={15} /></button>
+        </>}
+        <button className="icon-button row-arrow" aria-label={`Review request from ${request.name}`} onClick={() => onOpen(request)}><ArrowRight size={16} /></button>
+      </div></td>
     </tr>)}</tbody>
   </table></div>;
 }
 
-export function Dashboard({ requests, navigate, onOpen, onSimulate }: { requests: LeaveRequest[]; navigate: (page: Page) => void; onOpen: (request: LeaveRequest) => void; onSimulate: (team: Team) => void }) {
+export function Dashboard({ requests, navigate, onOpen, onSimulate, onDecide }: { requests: LeaveRequest[]; navigate: (page: Page) => void; onOpen: (request: LeaveRequest) => void; onSimulate: (team: Team) => void; onDecide?: (id: string, status: "Approved" | "Rejected") => void }) {
   const today = projection(demoToday, requests);
   const yesterday = projection("2026-06-24", requests);
   const difference = today - yesterday;
@@ -46,15 +53,27 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate }: { requests
     request.team === team && request.status === "Pending" && request.start <= date && request.end >= date) &&
     availability(team, date, requests) - requests.filter(request => request.team === team && request.status === "Pending" && request.start <= date && request.end >= date).length < scenarios[team].minimum));
   return <>
-    <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, detail, icon: Icon, tone, change: Change }) =>
-      <article className="card metric" key={name}><div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={19} strokeWidth={1.8} /></span><span>{name}</span></div>
+    <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, detail, icon: Icon, tone, change: Change }, index) =>
+      <motion.article className={`card metric metric-${tone}`} key={name} initial={{ opacity: 0, y: 12, rotate: (index - 1.5) * 1.4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.28, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}><div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={19} strokeWidth={1.8} /></span><span>{name}</span></div>
         <div className="metric-value">{value} {unit && <span>{unit}</span>}</div>
         <div className={`metric-caption ${Change ? difference > 0 ? "positive" : "negative" : ""}`}>{Change && <Change size={14} />}{detail}</div>
-      </article>)}</section>
+        {name === "Available today" && <div className="metric-bar" aria-hidden="true"><motion.span className="metric-bar-fill" style={{ width: `${Math.round(today / 48 * 100)}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.45, delay: 0.15, ease: [0.22, 1, 0.36, 1] }} /></div>}
+      </motion.article>)}</section>
     <div className="dashboard-grid">
       <CapacityChart requests={requests} />
       <section className="card insights">
-        <div className="insights-head"><div className="section-label"><span className="live-dot" /> COVERAGE WATCH</div><h2>Needs attention</h2><p>Staffing signals for 22–26 June.</p></div>
+        <div className="insights-head"><div className="section-label"><span className="live-dot" /> Coverage watch</div><h2>Needs attention</h2><p>Staffing signals for 22–26 June.</p></div>
+        <div className="team-bars" aria-label="Today's team availability">
+          {teams.map(team => {
+            const count = availability(team, demoToday, requests);
+            const { headcount, minimum } = scenarios[team];
+            const state = count < minimum ? "low" : count === minimum ? "near" : "";
+            return <div className="team-bar-row" key={team}>
+              <div className="team-bar-meta"><strong>{team}</strong><span>{state === "low" ? "Below target · " : state === "near" ? "At target · " : ""}{count}/{headcount}</span></div>
+              <div className="team-bar-track"><motion.span className={`team-bar-fill ${state}`} style={{ width: `${Math.round(count / headcount * 100)}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.4, delay: 0.12, ease: [0.22, 1, 0.36, 1] }} /></div>
+            </div>;
+          })}
+        </div>
         <div className="insights-content">
           {coverageTeam && coverageDay ? <article className="insight"><span className="tile-icon amber"><TriangleAlert size={17} /></span><div><h3>{coverageTeam} below target</h3><p>{availability(coverageTeam, coverageDay, requests)} available on {shortDate(coverageDay)} against a target of {scenarios[coverageTeam].minimum}.</p><button className="text-button" onClick={() => onSimulate(coverageTeam)}>Review coverage <ArrowRight size={14} /></button></div></article> : <p className="insight-empty">All teams meet their staffing targets this week.</p>}
           {pendingTeam && <article className="insight"><span className="tile-icon green"><Activity size={17} /></span><div><h3>Pending leave may create a gap</h3><p>Check how pending requests affect {pendingTeam} coverage.</p><button className="text-button" onClick={() => onSimulate(pendingTeam)}>Run a scenario <ArrowRight size={14} /></button></div></article>}
@@ -63,7 +82,7 @@ export function Dashboard({ requests, navigate, onOpen, onSimulate }: { requests
       </section>
     </div>
     <section className="card recent"><div className="section-head"><div><h2>Recent requests</h2><p>The latest leave activity across your teams.</p></div><button className="button button-white" onClick={() => navigate("requests")}>View all requests <ArrowRight size={15} /></button></div>
-      <RequestTable requests={requests.slice(0, 3)} onOpen={onOpen} />
+      <RequestTable requests={requests.slice(0, 3)} onOpen={onOpen} onDecide={onDecide} />
     </section>
   </>;
 }
@@ -86,12 +105,12 @@ function CapacityChart({ requests }: { requests: LeaveRequest[] }) {
     <div className="chart" role="img" aria-label={`${team} availability, ${period.toLowerCase()}: ${data.map(day => day.name + " " + day.rate + "%").join(", ")}. Staffing target ${Math.round(target / total * 100)}%.`}>
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 540, height: 205 }}>
         <ComposedChart data={data} margin={{ top: 11, left: 0, right: 14, bottom: 2 }}>
-          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.23} /><stop offset="100%" stopColor="var(--chart)" stopOpacity={0.025} /></linearGradient></defs>
+          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.36} /><stop offset="55%" stopColor="var(--chart-alt)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--chart-alt)" stopOpacity={0.02} /></linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--line)" />
           <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
           <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={45} tick={{ fill: "var(--muted)", fontSize: 11 }} />
           <Tooltip cursor={{ stroke: "var(--chart)", strokeDasharray: "3 4" }} content={({ active, payload, label }) => active && payload?.length ? <div className="chart-tip"><strong>{label}</strong><div>{payload[0].payload.available} of {total} available ({payload[0].value}%)</div></div> : null} />
-          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.6} fill="url(#availability-fill)" dot={{ fill: "white", stroke: "var(--chart)", strokeWidth: 2, r: 3.4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.6} fill="url(#availability-fill)" dot={{ fill: "var(--surface)", stroke: "var(--chart)", strokeWidth: 2, r: 3.4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
           <ReferenceLine y={target / total * 100} stroke="var(--target)" strokeDasharray="5 5" strokeWidth={1.5} />
         </ComposedChart>
       </ResponsiveContainer>

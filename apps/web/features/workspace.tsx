@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, ChevronsUpDown, CircleHelp, ClipboardList, LayoutDashboard, Layers3, LogOut, Menu, Plus, Settings, Sparkles, User, X } from "lucide-react";
-import { dayCount, demoRequests, demoToday, leaveTypes, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp, ClipboardList, Globe, Info, LayoutDashboard, Layers3, LogIn, LogOut, Menu, Plus, Settings, Sparkles, User, X } from "lucide-react";
+import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
 import { AutomationStudio } from "./automation-studio";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
+import { LampToggle } from "./lamp-toggle";
+import { BlurSettle, GlyphHeadline } from "./leaveos-motion";
+import { useThemePreference } from "./use-theme";
 import { Calendar, Policies, Requests, Simulator } from "./views";
 
 const nav = [
@@ -47,7 +51,7 @@ export function Workspace({
   const [page, setPage] = useState<Page>("overview");
   const [requests, setRequests] = useState(demoRequests);
   const [team, setTeam] = useState<Team>("Product Design");
-  const [theme, setTheme] = useState("light");
+  const { theme, changeTheme, toggleTheme, storageError: themeStorageError } = useThemePreference();
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -61,7 +65,6 @@ export function Workspace({
     window.addEventListener("hashchange", sync);
     try {
       setRequests(readStoredRequests());
-      setTheme(localStorage.getItem("leaveos-theme") === "dark" ? "dark" : "light");
     } catch {
       setStorageError("Saved demo settings could not be loaded. The default workspace is displayed.");
     }
@@ -98,9 +101,11 @@ export function Workspace({
     setModal(null);
   }
 
-  function changeTheme(next: string) {
-    setTheme(next);
-    try { localStorage.setItem("leaveos-theme", next); } catch { setStorageError("The browser could not save your theme preference."); }
+  function decideRequest(id: string, status: "Approved" | "Rejected") {
+    saveRequests(
+      requests.map(request => request.id === id ? { ...request, status } : request),
+      status === "Approved" ? "Request approved." : "Request rejected."
+    );
   }
 
   function simulate(next: Team) { setTeam(next); navigate("simulator"); }
@@ -110,15 +115,16 @@ export function Workspace({
   const selected = modal?.type === "request" ? requests.find(request => request.id === modal.id) : null;
   const meta = content[page];
 
-  return <div className="app-shell" data-theme={theme}>
+  return <MotionConfig reducedMotion="user"><div className="app-shell" data-theme={theme}>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
     {menuOpen && <button className="nav-overlay" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}
     <aside className={`sidebar ${menuOpen ? "is-open" : ""}`}>
       <a className="brand" href="#" onClick={event => { event.preventDefault(); navigate("overview"); }}><span className="brand-mark"><Layers3 size={22} strokeWidth={2.4} /></span><span>Leave<span className="brand-accent">OS</span></span></a>
-      <button className="workspace-picker" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><span className="workspace-mark">N</span><span><strong>Northstar Studio</strong><small>Manager workspace</small></span><ChevronsUpDown size={14} className="workspace-chevron" /></button>
+      <button className="workspace-picker" aria-label="Northstar Studio, Manager workspace — about this workspace" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><span className="workspace-mark">N</span><span><strong>Northstar Studio</strong><small>Manager workspace</small></span><Info size={14} className="workspace-chevron" /></button>
       <nav aria-label="Workspace">
-        <div className="nav-label">WORKSPACE</div>
+        <div className="nav-label">Workspace</div>
         {nav.map(({ id, label, icon: Icon }) => <a className="nav-item" href={id === "overview" ? "#" : `#${id}`} aria-current={page === id ? "page" : undefined} key={id} onClick={event => { event.preventDefault(); navigate(id); }}>
+          {page === id && <motion.span layoutId="nav-active-pill" className="nav-active-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />}
           <Icon size={18} strokeWidth={1.8} /><span>{label}</span>{id === "requests" && pending.length > 0 && <span className="nav-count">{pending.length}</span>}
         </a>)}
       </nav>
@@ -128,35 +134,40 @@ export function Workspace({
             <User size={18} strokeWidth={1.8} /><span>Personal portal</span>
           </button>
         )}
-        <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}><Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
+        <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}>{page === "settings" && <motion.span layoutId="nav-active-pill" className="nav-active-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />}<Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
         <button className="nav-item" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><CircleHelp size={18} strokeWidth={1.8} /><span>About this demo</span></button>
-        {onLogout && (
+        <a className="nav-item" href="/landing"><Globe size={18} strokeWidth={1.8} /><span>Product overview</span></a>
+        {onLogout ? (
           <button className="nav-item" onClick={() => { setMenuOpen(false); onLogout(); }}>
             <LogOut size={18} strokeWidth={1.8} /><span>Log out</span>
           </button>
+        ) : (
+          <a className="nav-item" href="/login"><LogIn size={18} strokeWidth={1.8} /><span>Sign in</span></a>
         )}
-        <div className="profile"><Avatar name={userEmail} /><span><strong>{userEmail}</strong><small>Enterprise workspace</small></span></div>
+        <div className="profile"><Avatar name={userEmail} /><span><strong>{userEmail}</strong><small>{onLogout ? "Enterprise workspace" : "Operations Manager"}</small></span></div>
       </div>
     </aside>
     <div className="main-shell">
       <header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button>
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{meta.label}</strong></div>
-        <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
+        <div className="topbar-actions"><span className="demo-badge"><i /> Demo data</span><LampToggle theme={theme} onToggle={toggleTheme} /><button className="icon-button bell" aria-label={`Notifications, ${pending.length} pending requests`} onClick={() => setModal({ type: "notifications" })}><Bell size={19} />{pending.length > 0 && <i />}</button></div>
       </header>
       <main className="main-content" id="main-content" tabIndex={-1}>
-        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> THURSDAY, JUNE 25, 2026</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div>
+        <div className="page-head"><div><div className="page-date"><CalendarDays size={14} /> {longDate(demoToday)}</div><GlyphHeadline key={page} text={meta.title} speedMs={16} /><BlurSettle key={`${page}-sub`} delay={0.06}><p>{meta.subtitle}</p></BlurSettle></div>
           <button className="button button-primary" onClick={() => setModal({ type: "new" })}><Plus size={18} /> New request</button>
         </div>
-        {storageError && <p className="warning-banner" role="alert">{storageError}</p>}
-        {!ready ? <div className="card loading" role="status">Loading workspace…</div> : <>
-          {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} />}
-          {page === "requests" && <Requests requests={requests} onOpen={openRequest} />}
-          {page === "calendar" && <Calendar requests={requests} />}
-          {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
-          {page === "policies" && <Policies />}
-          {page === "studio" && <AutomationStudio accessToken={accessToken} />}
-          {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={theme === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}>Dark</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
-        </>}
+        {(storageError || themeStorageError) && <p className="warning-banner" role="alert">{storageError || themeStorageError}</p>}
+        {!ready ? <div className="card loading" role="status">Loading workspace…</div> : <AnimatePresence mode="wait">
+          <motion.div key={page} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+            {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} onDecide={decideRequest} />}
+            {page === "requests" && <Requests requests={requests} onOpen={openRequest} onDecide={decideRequest} />}
+            {page === "calendar" && <Calendar requests={requests} />}
+            {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
+            {page === "policies" && <Policies />}
+            {page === "studio" && <AutomationStudio accessToken={accessToken} />}
+            {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={theme === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}>Dark</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
+          </motion.div>
+        </AnimatePresence>}
       </main>
     </div>
     <dialog ref={dialog} className="dialog" aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); setModal(null); }} onClick={event => { if (event.target === dialog.current) setModal(null); }}>
@@ -167,15 +178,17 @@ export function Workspace({
           <div className="detail-person"><Avatar name={selected.name} color={selected.color} /><div><strong>{selected.name}</strong><small>{selected.team} · {selected.id}</small></div><Status status={selected.status} /></div>
           <dl className="request-details"><div><dt>Leave type</dt><dd>{selected.type}</dd></div><div><dt>Dates</dt><dd>{shortDate(selected.start)} – {shortDate(selected.end)}</dd></div><div><dt>Working days</dt><dd>{dayCount(selected.start, selected.end)}</dd></div></dl>
           {selected.note && <p className="detail-note">{selected.note}</p>}
-          <div className="dialog-actions">{selected.status === "Pending" && <><button className="button button-white" onClick={() => { simulate(selected.team); setModal(null); }}>Check coverage</button><button className="button button-danger" onClick={() => saveRequests(requests.map(request => request.id === selected.id ? { ...request, status: "Rejected" } : request), "Request rejected.")}>Reject</button><button className="button button-primary" onClick={() => saveRequests(requests.map(request => request.id === selected.id ? { ...request, status: "Approved" } : request), "Request approved.")}>Approve</button></>}</div>
+          <div className="dialog-actions">{selected.status === "Pending" && <><button className="button button-white" onClick={() => { simulate(selected.team); setModal(null); }}>Check coverage</button><button className="button button-danger" onClick={() => decideRequest(selected.id, "Rejected")}>Reject</button><button className="button button-primary" onClick={() => decideRequest(selected.id, "Approved")}>Approve</button></>}</div>
         </div>}
         {modal.type === "notifications" && <div className="dialog-body"><p className="muted">{pending.length ? "These requests are waiting for review." : "You’re all caught up."}</p>{pending.map(request => <button key={request.id} className="notification" onClick={() => openRequest(request)}><Avatar name={request.name} color={request.color} /><span><strong>{request.name}</strong><small>{request.type} · {shortDate(request.start)}</small></span><ArrowRight size={16} /></button>)}</div>}
         {modal.type === "about" && <div className="dialog-body"><p>Northstar Studio is a demo organization with 48 employees across three teams. The dashboard uses a fixed June 2026 snapshot so you can reproduce a staffing scenario.</p><p>Requests and preferences are saved in this browser. Approvals update the demo data and calendar locally.</p></div>}
         {modal.type === "reset" && <div className="dialog-body"><p>This removes requests and decisions you added in this browser and restores the sample data.</p><div className="dialog-actions"><button className="button button-white" onClick={() => setModal(null)}>Cancel</button><button className="button button-primary" onClick={() => saveRequests(demoRequests, "Demo requests restored.")}>Reset requests</button></div></div>}
       </div>}
     </dialog>
-    <span role="status" className={notice ? "toast" : "sr-only"}>{notice}</span>
-  </div>;
+    <AnimatePresence>
+      {notice ? <motion.span key="toast" role="status" className="toast" initial={{ opacity: 0, y: 12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.96 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>{notice}</motion.span> : <span key="toast-sr" role="status" className="sr-only" />}
+    </AnimatePresence>
+  </div></MotionConfig>;
 }
 
 function NewRequestForm({ onSubmit, onCancel }: { onSubmit: (request: LeaveRequest) => void; onCancel: () => void }) {
@@ -199,7 +212,7 @@ function NewRequestForm({ onSubmit, onCancel }: { onSubmit: (request: LeaveReque
     <label>Employee name<input name="name" defaultValue="Alex Morgan" maxLength={80} required /></label>
     <div className="form-row"><label>Team<select name="team" defaultValue="Operations">{teams.map(option => <option key={option}>{option}</option>)}</select></label><label>Leave type<select name="type">{leaveTypes.map(option => <option key={option}>{option}</option>)}</select></label></div>
     <div className="form-row"><label>Start date<input type="date" name="start" min="2026-01-01" max="2027-12-31" value={start} onChange={event => { setStart(event.target.value); if (event.target.value > end) setEnd(event.target.value); }} required /></label><label>End date<input type="date" name="end" min={start || "2026-01-01"} max="2027-12-31" value={end} onChange={event => setEnd(event.target.value)} required /></label></div>
-    <p className="muted form-hint" aria-live="polite">{days} {days === 1 ? "working day" : "working days"} · Monday to Friday</p>
+    <p className="muted form-hint" aria-live="polite">{days === 0 ? "0 working days · Weekend only — pick a weekday" : `${days} ${days === 1 ? "working day" : "working days"} · Monday to Friday`}</p>
     <label>Notes (optional)<textarea name="note" maxLength={400} rows={3} placeholder="Add context for the reviewer" /></label>
     {error && <p className="warning-banner" role="alert">{error}</p>}
     <div className="dialog-actions"><button type="button" className="button button-white" onClick={onCancel}>Cancel</button><button type="submit" className="button button-primary">Submit request</button></div>
