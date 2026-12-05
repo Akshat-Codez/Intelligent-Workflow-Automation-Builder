@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
+import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
+import { useMountedReducedMotion } from "./leaveos-motion";
 import {
   availability,
   demoRequests,
@@ -20,16 +21,14 @@ const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
  * Top hairline reading progress bar synchronized to window scroll.
  */
 export function LandingScrollProgress() {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 34, restDelta: 0.001 });
-
-  if (reduced) return null;
 
   return (
     <motion.div
       className="landing-scroll-bar"
-      style={{ scaleX }}
+      style={{ scaleX: reduced ? 0 : scaleX }}
       aria-hidden="true"
     />
   );
@@ -39,7 +38,7 @@ export function LandingScrollProgress() {
  * Scene 03: Editorial Problem Statement + Animated Architectural SVG Tension Diagram.
  */
 export function ProblemEditorialSection() {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
 
   return (
     <section id="problem" className="landing-section editorial-band">
@@ -182,7 +181,7 @@ export function ProblemEditorialSection() {
  * Scene 04: Interactive Product Demonstration powered by real demo.ts coverage logic.
  */
 export function InteractiveCoverageDemo() {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   const [selectedTeam, setSelectedTeam] = useState<Team>("Product Design");
   const [includedIds, setIncludedIds] = useState<string[]>(["LV-108"]);
   const [targetOverride, setTargetOverride] = useState<number | null>(null);
@@ -275,7 +274,7 @@ export function InteractiveCoverageDemo() {
                     className={`demo-tab ${active ? "is-active" : ""}`}
                     onClick={() => selectTeam(team)}
                   >
-                    {active && !reduced && (
+                    {active && (
                       <motion.span
                         layoutId="landing-demo-tab-pill"
                         className="demo-tab-pill"
@@ -473,7 +472,7 @@ const workflowSteps = [
  * Scene 05: Scroll-Driven Workflow Storyboard with connected Champagne spine.
  */
 export function WorkflowScrollSection() {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -548,7 +547,7 @@ const architecturePillars = [
  * Scene 07: Credibility & Technical Transparency.
  */
 export function CredibilitySection() {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
 
   return (
     <section id="architecture" className="landing-section">
@@ -607,7 +606,7 @@ const faqs = [
  * Scene 08: Interactive FAQ Accordion.
  */
 export function LandingFaqSection() {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (

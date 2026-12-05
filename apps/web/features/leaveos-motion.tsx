@@ -1,9 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+
+export function useMountedReducedMotion() {
+  const [mounted, setMounted] = useState(false);
+  const prefersReduced = useReducedMotion();
+  useEffect(() => setMounted(true), []);
+  return mounted && Boolean(prefersReduced);
+}
 
 const LEAVEOS_GLYPHS = [
   // Calendar grid
@@ -52,7 +59,7 @@ export function GlyphHeadline({
   className?: string;
   speedMs?: number;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   const Tag = as;
 
   if (reduced) {
@@ -109,7 +116,7 @@ export function BlurSettle({
   className?: string;
   delay?: number;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
   if (reduced) return <div className={className}>{children}</div>;
   return (
     <motion.div
@@ -137,7 +144,7 @@ export type CapabilityCardItem = {
  * cards fan subtly at rest and straighten + lift on hover/focus.
  */
 export function CapabilityFan({ items }: { items: readonly CapabilityCardItem[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useMountedReducedMotion();
 
   return (
     <div className="cap-fan-grid">

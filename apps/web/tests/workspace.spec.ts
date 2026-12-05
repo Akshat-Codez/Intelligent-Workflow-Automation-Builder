@@ -117,6 +117,12 @@ test("applies Obsidian & Champagne dark mode across workspace, landing, and logi
 });
 
 test("interactive landing showcase works in both themes and stays responsive", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/landing");
 
@@ -145,4 +151,5 @@ test("interactive landing showcase works in both themes and stays responsive", a
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }
+  expect(errors).toEqual([]);
 });
