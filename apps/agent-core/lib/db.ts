@@ -4,10 +4,14 @@ let cachedDb: SupabaseClient | null = null;
 
 export function getDb(): SupabaseClient {
   if (cachedDb) return cachedDb;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url =
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !key) {
-    throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment");
+    throw new Error(
+      "Missing Supabase URL/key (set NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY or SUPABASE_URL + SUPABASE_SECRET_KEY)"
+    );
   }
   cachedDb = createClient(url, key);
   return cachedDb;
@@ -32,7 +36,7 @@ export async function trace(
 ) {
   try {
     const { error } = await db
-      .from("agent_traces")
+      .from("agent_core_traces")
       .insert({ run_id: runId, agent, event, attempt, payload });
     if (error) console.error("trace write failed:", error.message);
   } catch (e) {

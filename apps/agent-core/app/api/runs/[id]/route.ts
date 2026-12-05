@@ -10,7 +10,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!run) return NextResponse.json({ error: "Run not found" }, { status: 404 });
 
   const { data: traces } = await db
-    .from("agent_traces")
+    .from("agent_core_traces")
     .select("*")
     .eq("run_id", id)
     .order("id", { ascending: true });

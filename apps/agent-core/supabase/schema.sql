@@ -15,7 +15,7 @@ create table if not exists workflow_runs (
   created_at timestamptz not null default now()
 );
 
-create table if not exists agent_traces (
+create table if not exists agent_core_traces (
   id bigint generated always as identity primary key,
   run_id uuid not null references workflow_runs(id) on delete cascade,
   agent text not null,
@@ -25,7 +25,7 @@ create table if not exists agent_traces (
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_agent_traces_run_id on agent_traces (run_id, id);
+create index if not exists idx_agent_core_traces_run_id on agent_core_traces (run_id, id);
 
 -- 2. RAG Knowledge Base: Company Policies, SOPs & Rules
 create table if not exists policy_documents (
@@ -116,7 +116,7 @@ create index if not exists idx_execution_approvals_exec_id on execution_approval
 
 -- Server-only access via SUPABASE_SERVICE_ROLE_KEY
 alter table workflow_runs enable row level security;
-alter table agent_traces enable row level security;
+alter table agent_core_traces enable row level security;
 alter table policy_documents enable row level security;
 alter table policy_chunks enable row level security;
 alter table workflow_executions enable row level security;
