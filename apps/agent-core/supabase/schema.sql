@@ -1,7 +1,7 @@
 -- Run this in Supabase -> SQL Editor -> New query
 -- Includes Agent Core, pgvector RAG policy store, and Workflow Execution tables
 
-create extension if not exists vector;
+create extension if not exists vector with schema extensions;
 
 -- 1. Agent Core: Workflow Runs & Traces
 create table if not exists workflow_runs (
@@ -43,17 +43,17 @@ create table if not exists policy_chunks (
   document_id uuid not null references policy_documents(id) on delete cascade,
   chunk_index int not null,
   content text not null,
-  embedding vector(1536) not null,
+  embedding extensions.vector(1536) not null,
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_policy_chunks_document_id on policy_chunks (document_id);
 create index if not exists idx_policy_chunks_embedding
-  on policy_chunks using hnsw (embedding vector_cosine_ops);
+  on policy_chunks using hnsw (embedding extensions.vector_cosine_ops);
 
 -- Semantic search RPC used by lib/rag/retrieve.ts
 create or replace function match_policy_chunks (
-  query_embedding vector(1536),
+  query_embedding extensions.vector(1536),
   match_threshold float default 0.30,
   match_count int default 5,
   filter_category text default null
@@ -67,6 +67,7 @@ returns table (
   similarity float
 )
 language sql stable
+set search_path = public, extensions
 as $$
   select
     pc.id,
