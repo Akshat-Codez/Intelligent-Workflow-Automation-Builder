@@ -443,7 +443,7 @@ export function InteractiveCoverageDemo() {
               calculations use the same deterministic schedule math as the workspace twin.
             </p>
           </div>
-          <Link className="button button-white" href="/#simulator">
+          <Link className="button button-white" href="/workspace#simulator">
             Open full twin <ArrowRight size={15} />
           </Link>
         </div>

@@ -1,5 +1,5 @@
-import { Workspace } from "../features/workspace";
+import { LandingPageView } from "../features/landing-page";
 
 export default function Home() {
-  return <Workspace />;
+  return <LandingPageView />;
 }

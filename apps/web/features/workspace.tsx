@@ -118,7 +118,7 @@ export function Workspace() {
       <div className="side-bottom">
         <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}>{page === "settings" && <motion.span layoutId="nav-active-pill" className="nav-active-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />}<Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
         <button className="nav-item" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><CircleHelp size={18} strokeWidth={1.8} /><span>About this demo</span></button>
-        <a className="nav-item" href="/landing"><Globe size={18} strokeWidth={1.8} /><span>Product overview</span></a>
+        <a className="nav-item" href="/"><Globe size={18} strokeWidth={1.8} /><span>Product overview</span></a>
         <a className="nav-item" href="/login"><LogIn size={18} strokeWidth={1.8} /><span>Sign in</span></a>
         <div className="profile"><Avatar name="Alex Morgan" /><span><strong>Alex Morgan</strong><small>Operations Manager</small></span></div>
       </div>

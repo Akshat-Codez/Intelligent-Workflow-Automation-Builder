@@ -47,14 +47,14 @@ export default function LoginPage() {
         <a className="skip-link" href="#login-form">Skip to sign-in form</a>
         <header className="public-header">
           <div className="public-container public-header-inner">
-            <Link className="brand" href="/landing">
+            <Link className="brand" href="/">
               <span className="brand-mark"><Layers3 size={20} strokeWidth={2.4} /></span>
               <span>Leave<span className="brand-accent">OS</span></span>
             </Link>
             <div className="public-actions">
               <LampToggle theme={theme} onToggle={toggleTheme} />
-              <Link className="button button-white" href="/landing">Product overview</Link>
-              <Link className="button button-primary" href="/">Demo workspace <ArrowRight size={15} /></Link>
+              <Link className="button button-white" href="/">Product overview</Link>
+              <Link className="button button-primary" href="/workspace">Demo workspace <ArrowRight size={15} /></Link>
             </div>
           </div>
         </header>
@@ -101,7 +101,7 @@ export default function LoginPage() {
                   <strong>Authentication not configured</strong>
                   <span>{notice}</span>
                   <div>
-                    <Link className="text-button" href="/">
+                    <Link className="text-button" href="/workspace">
                       Continue to demo workspace <ArrowRight size={14} />
                     </Link>
                   </div>
@@ -151,7 +151,7 @@ export default function LoginPage() {
 
               <div className="muted">
                 Want to explore without signing in?{" "}
-                <Link className="text-button" href="/">Open demo workspace</Link>
+                <Link className="text-button" href="/workspace">Open demo workspace</Link>
               </div>
             </form>
           </motion.div>
@@ -161,8 +161,8 @@ export default function LoginPage() {
           <div className="public-container public-footer-inner">
             <span>LeaveOS · Workforce operations</span>
             <div className="public-footer-links">
-              <Link href="/landing">Product overview</Link>
-              <Link href="/">Demo workspace</Link>
+              <Link href="/">Product overview</Link>
+              <Link href="/workspace">Demo workspace</Link>
             </div>
           </div>
         </footer>

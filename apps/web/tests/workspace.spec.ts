@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("reviews a request and updates staffing and saved state", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/workspace");
   await expect(page.getByRole("heading", { name: "Workforce overview" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations below target" })).toBeVisible();
   await page.getByRole("button", { name: "Review request from Priya Sharma" }).click();
@@ -20,7 +20,7 @@ test("reviews a request and updates staffing and saved state", async ({ page }) 
 });
 
 test("creates, searches, and rejects a request", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/workspace");
   await expect(page.getByRole("heading", { name: "Workforce availability" })).toBeVisible();
   await page.getByRole("button", { name: "New request" }).click();
   await page.getByLabel("Employee name").fill("Jamie Park");
@@ -39,7 +39,7 @@ test("creates, searches, and rejects a request", async ({ page }) => {
 });
 
 test("compares a pending request without changing its status", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByRole("button", { name: "Run a scenario" }).click();
   await expect(page.getByRole("heading", { name: "Workforce twin" })).toBeVisible();
   await expect(page.getByText("0 days below target")).toBeVisible();
@@ -53,7 +53,7 @@ test("compares a pending request without changing its status", async ({ page }) 
 
 test("fits a mobile viewport, filters the chart, and keeps theme settings", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByRole("combobox", { name: "Filter workforce chart by team" }).selectOption("Engineering");
   await page.getByRole("button", { name: "Last week" }).click();
   await expect(page.getByRole("img", { name: /Engineering availability, last week: 15 Jun/ })).toBeVisible();
@@ -70,7 +70,7 @@ test("fits a mobile viewport, filters the chart, and keeps theme settings", asyn
 });
 
 test("opens notifications and sample policies, then restores demo requests", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.getByRole("button", { name: /Notifications/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Priya Sharma/ }).click();
   await page.getByRole("button", { name: "Reject", exact: true }).click();
@@ -106,7 +106,7 @@ test("applies Obsidian & Champagne dark mode across workspace, landing, and logi
   await expect(page.locator(".public-shell")).toHaveAttribute("data-theme", "light");
   await expect(page.getByLabel("Work email")).toHaveValue("alex@northstar.studio");
 
-  await page.goto("/");
+  await page.goto("/workspace");
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: /Pull cord to switch to night mode/ }).click();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", "dark");
@@ -124,7 +124,7 @@ test("interactive landing showcase works in both themes and stays responsive", a
   });
 
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.goto("/landing");
+  await page.goto("/");
 
   // Hero date snapshot toggle
   await page.getByRole("button", { name: "23 Jun", exact: true }).click();
