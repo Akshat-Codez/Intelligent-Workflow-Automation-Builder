@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp, ClipboardList, Info, LayoutDashboard, Layers3, Menu, Plus, Settings, X } from "lucide-react";
 import { dayCount, demoRequests, demoToday, leaveTypes, longDate, readStoredRequests, shortDate, teams, type LeaveRequest, type Team } from "../lib/demo";
 import { Avatar, Dashboard, Status, type Page } from "./dashboard";
@@ -34,7 +35,7 @@ export function Workspace() {
   const [page, setPage] = useState<Page>("overview");
   const [requests, setRequests] = useState(demoRequests);
   const [team, setTeam] = useState<Team>("Product Design");
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState("dark");
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -49,7 +50,7 @@ export function Workspace() {
     try {
       setRequests(readStoredRequests());
       const savedTheme = localStorage.getItem("leaveos-theme");
-      const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const initialTheme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : "dark";
       setTheme(initialTheme);
       document.documentElement.dataset.theme = initialTheme;
     } catch {
@@ -108,20 +109,21 @@ export function Workspace() {
   const selected = modal?.type === "request" ? requests.find(request => request.id === modal.id) : null;
   const meta = content[page];
 
-  return <div className="app-shell" data-theme={theme}>
+  return <MotionConfig reducedMotion="user"><div className="app-shell" data-theme={theme}>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
     {menuOpen && <button className="nav-overlay" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}
     <aside className={`sidebar ${menuOpen ? "is-open" : ""}`}>
       <a className="brand" href="#" onClick={event => { event.preventDefault(); navigate("overview"); }}><span className="brand-mark"><Layers3 size={22} strokeWidth={2.4} /></span><span>Leave<span className="brand-accent">OS</span></span></a>
       <button className="workspace-picker" aria-label="Northstar Studio, Manager workspace — about this workspace" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><span className="workspace-mark">N</span><span><strong>Northstar Studio</strong><small>Manager workspace</small></span><Info size={14} className="workspace-chevron" /></button>
       <nav aria-label="Workspace">
-        <div className="nav-label">WORKSPACE</div>
+        <div className="nav-label">Workspace</div>
         {nav.map(({ id, label, icon: Icon }) => <a className="nav-item" href={id === "overview" ? "#" : `#${id}`} aria-current={page === id ? "page" : undefined} key={id} onClick={event => { event.preventDefault(); navigate(id); }}>
+          {page === id && <motion.span layoutId="nav-active-pill" className="nav-active-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />}
           <Icon size={18} strokeWidth={1.8} /><span>{label}</span>{id === "requests" && pending.length > 0 && <span className="nav-count">{pending.length}</span>}
         </a>)}
       </nav>
       <div className="side-bottom">
-        <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}><Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
+        <a className="nav-item" href="#settings" aria-current={page === "settings" ? "page" : undefined} onClick={event => { event.preventDefault(); navigate("settings"); }}>{page === "settings" && <motion.span layoutId="nav-active-pill" className="nav-active-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />}<Settings size={18} strokeWidth={1.8} /><span>Settings</span></a>
         <button className="nav-item" onClick={() => { setMenuOpen(false); setModal({ type: "about" }); }}><CircleHelp size={18} strokeWidth={1.8} /><span>About this demo</span></button>
         <div className="profile"><Avatar name="Alex Morgan" /><span><strong>Alex Morgan</strong><small>Operations Manager</small></span></div>
       </div>
@@ -136,14 +138,16 @@ export function Workspace() {
           <button className="button button-primary" onClick={() => setModal({ type: "new" })}><Plus size={18} /> New request</button>
         </div>
         {storageError && <p className="warning-banner" role="alert">{storageError}</p>}
-        {!ready ? <div className="card loading" role="status">Loading workspace…</div> : <>
-          {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} onDecide={decideRequest} />}
-          {page === "requests" && <Requests requests={requests} onOpen={openRequest} onDecide={decideRequest} />}
-          {page === "calendar" && <Calendar requests={requests} />}
-          {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
-          {page === "policies" && <Policies />}
-          {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={theme === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}>Dark</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
-        </>}
+        {!ready ? <div className="card loading" role="status">Loading workspace…</div> : <AnimatePresence mode="wait">
+          <motion.div key={page} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+            {page === "overview" && <Dashboard requests={requests} navigate={navigate} onOpen={openRequest} onSimulate={simulate} onDecide={decideRequest} />}
+            {page === "requests" && <Requests requests={requests} onOpen={openRequest} onDecide={decideRequest} />}
+            {page === "calendar" && <Calendar requests={requests} />}
+            {page === "simulator" && <Simulator team={team} onTeam={setTeam} requests={requests} />}
+            {page === "policies" && <Policies />}
+            {page === "settings" && <section className="card settings"><div className="section-head"><div><h2>Appearance</h2><p>Choose a color theme for this browser.</p></div><div className="segmented"><button aria-pressed={theme === "light"} onClick={() => changeTheme("light")}>Light</button><button aria-pressed={theme === "dark"} onClick={() => changeTheme("dark")}>Dark</button></div></div><div className="section-head"><div><h2>Demo requests</h2><p>Restore the original requests and decisions.</p></div><button className="button button-white" onClick={() => setModal({ type: "reset" })}>Reset demo</button></div></section>}
+          </motion.div>
+        </AnimatePresence>}
       </main>
     </div>
     <dialog ref={dialog} className="dialog" aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); setModal(null); }} onClick={event => { if (event.target === dialog.current) setModal(null); }}>
@@ -161,8 +165,10 @@ export function Workspace() {
         {modal.type === "reset" && <div className="dialog-body"><p>This removes requests and decisions you added in this browser and restores the sample data.</p><div className="dialog-actions"><button className="button button-white" onClick={() => setModal(null)}>Cancel</button><button className="button button-primary" onClick={() => saveRequests(demoRequests, "Demo requests restored.")}>Reset requests</button></div></div>}
       </div>}
     </dialog>
-    <span role="status" className={notice ? "toast" : "sr-only"}>{notice}</span>
-  </div>;
+    <AnimatePresence>
+      {notice ? <motion.span key="toast" role="status" className="toast" initial={{ opacity: 0, y: 12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.96 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>{notice}</motion.span> : <span key="toast-sr" role="status" className="sr-only" />}
+    </AnimatePresence>
+  </div></MotionConfig>;
 }
 
 function NewRequestForm({ onSubmit, onCancel }: { onSubmit: (request: LeaveRequest) => void; onCancel: () => void }) {
