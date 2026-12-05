@@ -32,7 +32,51 @@ export function LoginView({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [demoSubmitting, setDemoSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const demoEmail = process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() ?? "";
+  const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
+  const hasDemoCredentials = demoEmail.length > 0 && demoPassword.length > 0;
+
+  async function signInWithCredentials(
+    targetEmail: string,
+    targetPassword: string,
+    targetPortal: PortalChoice
+  ) {
+    const supabase = getSupabaseBrowserClient();
+    const { data, error: signInError } =
+      await supabase.auth.signInWithPassword({
+        email: targetEmail,
+        password: targetPassword,
+      });
+
+    if (signInError || !data.session || !data.user) {
+      setError(signInError?.message ?? "Invalid email or password.");
+      return;
+    }
+
+    const isEnterprise = data.user.app_metadata?.role === "enterprise";
+    if (targetPortal === "enterprise" && !isEnterprise) {
+      await supabase.auth.signOut();
+      setError(
+        "This account does not have Business / Enterprise access. Please sign in under Personal."
+      );
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(PORTAL_STORAGE_KEY, targetPortal);
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    if (onSuccess) {
+      onSuccess(data.session, targetPortal);
+    } else {
+      window.location.href = "/";
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,44 +94,31 @@ export function LoginView({
 
     setSubmitting(true);
     try {
-      const supabase = getSupabaseBrowserClient();
-      const { data, error: signInError } =
-        await supabase.auth.signInWithPassword({
-          email: trimmedEmail,
-          password,
-        });
-
-      if (signInError || !data.session || !data.user) {
-        setError(signInError?.message ?? "Invalid email or password.");
-        return;
-      }
-
-      const isEnterprise = data.user.app_metadata?.role === "enterprise";
-      if (portal === "enterprise" && !isEnterprise) {
-        await supabase.auth.signOut();
-        setError(
-          "This account does not have Business / Enterprise access. Please sign in under Personal."
-        );
-        return;
-      }
-
-      try {
-        sessionStorage.setItem(PORTAL_STORAGE_KEY, portal);
-      } catch {
-        // Ignore storage restrictions
-      }
-
-      if (onSuccess) {
-        onSuccess(data.session, portal);
-      } else {
-        window.location.href = "/";
-      }
+      await signInWithCredentials(trimmedEmail, password, portal);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to sign in right now."
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDemoLogin() {
+    if (!hasDemoCredentials) {
+      return;
+    }
+    setError("");
+    setPortal("enterprise");
+    setDemoSubmitting(true);
+    try {
+      await signInWithCredentials(demoEmail, demoPassword, "enterprise");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to sign in to demo account."
+      );
+    } finally {
+      setDemoSubmitting(false);
     }
   }
 
@@ -253,10 +284,21 @@ export function LoginView({
               <button
                 className="button button-primary"
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || demoSubmitting}
               >
                 {submitting ? "Signing in..." : "Sign in"}
               </button>
+
+              {hasDemoCredentials && (
+                <button
+                  className="button button-white"
+                  type="button"
+                  disabled={submitting || demoSubmitting}
+                  onClick={handleDemoLogin}
+                >
+                  {demoSubmitting ? "Signing in to demo..." : "Demo Login"}
+                </button>
+              )}
             </form>
           </motion.div>
         </main>
