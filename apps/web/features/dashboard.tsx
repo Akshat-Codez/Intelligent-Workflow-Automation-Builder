@@ -1,0 +1,100 @@
+"use client";
+
+import { useState } from "react";
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, ClipboardList, Clock3, TriangleAlert, Users } from "lucide-react";
+import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { availability, demoToday, projection, scenarios, shortDate, teams, workDates, type LeaveRequest, type Team } from "../lib/demo";
+
+export type Page = "overview" | "requests" | "calendar" | "simulator" | "policies" | "settings";
+
+export function Avatar({ name, color = "mint" }: { name: string; color?: string }) {
+  return <span className={`avatar ${color}`} aria-hidden="true">{name.split(" ").slice(0, 2).map(part => part[0]).join("")}</span>;
+}
+
+export function Status({ status }: { status: LeaveRequest["status"] }) {
+  return <span className={`status ${status.toLowerCase()}`}><i />{status === "Pending" ? "Pending review" : status}</span>;
+}
+
+export function RequestTable({ requests, onOpen }: { requests: LeaveRequest[]; onOpen: (request: LeaveRequest) => void }) {
+  if (requests.length === 0) return <div className="empty"><ClipboardList size={24} /><strong>No requests found</strong><p>Try changing your search or status filter.</p></div>;
+  return <div className="table-wrap"><table className="request-table">
+    <thead><tr><th scope="col">Employee</th><th scope="col" className="desktop-detail">Leave type</th><th scope="col" className="desktop-detail">Dates</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Details</span></th></tr></thead>
+    <tbody>{requests.map(request => <tr key={request.id}>
+      <td><button className="person" onClick={() => onOpen(request)}><Avatar name={request.name} color={request.color} /><span><strong>{request.name}</strong><small>{request.team}</small><small className="mobile-detail">{request.type} · {shortDate(request.start)}{request.end !== request.start && ` – ${shortDate(request.end)}`}</small></span></button></td>
+      <td className="desktop-detail">{request.type}</td><td className="date-cell desktop-detail">{shortDate(request.start)}{request.end !== request.start && ` – ${shortDate(request.end)}`}</td>
+      <td><Status status={request.status} /></td><td><button className="icon-button row-arrow" aria-label={`Review request from ${request.name}`} onClick={() => onOpen(request)}><ArrowRight size={16} /></button></td>
+    </tr>)}</tbody>
+  </table></div>;
+}
+
+export function Dashboard({ requests, navigate, onOpen, onSimulate }: { requests: LeaveRequest[]; navigate: (page: Page) => void; onOpen: (request: LeaveRequest) => void; onSimulate: (team: Team) => void }) {
+  const today = projection(demoToday, requests);
+  const yesterday = projection("2026-06-24", requests);
+  const difference = today - yesterday;
+  const pending = requests.filter(request => request.status === "Pending");
+  const currentWeek = workDates.slice(5);
+  const belowTarget = currentWeek.filter(date => teams.some(team => availability(team, date, requests) < scenarios[team].minimum));
+  const metrics = [
+    { name: "Available today", value: today, unit: "/ 48", detail: difference === 0 ? "Steady since yesterday" : `${Math.abs(difference)} ${difference > 0 ? "more" : "fewer"} than yesterday`, icon: Users, tone: "green", change: difference > 0 ? ArrowUpRight : difference < 0 ? ArrowDownRight : null },
+    { name: "Out of office", value: 48 - today, unit: "", detail: "Across 3 teams today", icon: CalendarDays, tone: "blue", change: null },
+    { name: "Pending approvals", value: pending.length, unit: "", detail: pending.length ? "Awaiting your review" : "Inbox is up to date", icon: Clock3, tone: "amber", change: null },
+    { name: "Coverage risk", value: belowTarget.length, unit: belowTarget.length === 1 ? "day" : "days", detail: "Below staffing target this week", icon: Activity, tone: "rose", change: null },
+  ];
+  const coverageTeam = teams.find(team => currentWeek.some(date => availability(team, date, requests) < scenarios[team].minimum));
+  const coverageDay = currentWeek.find(date => coverageTeam && availability(coverageTeam, date, requests) < scenarios[coverageTeam].minimum);
+  const pendingTeam = teams.find(team => currentWeek.some(date => requests.some(request =>
+    request.team === team && request.status === "Pending" && request.start <= date && request.end >= date) &&
+    availability(team, date, requests) - requests.filter(request => request.team === team && request.status === "Pending" && request.start <= date && request.end >= date).length < scenarios[team].minimum));
+  return <>
+    <section className="metrics" aria-label="Workforce metrics">{metrics.map(({ name, value, unit, detail, icon: Icon, tone, change: Change }) =>
+      <article className="card metric" key={name}><div className="metric-top"><span className={`tile-icon ${tone}`}><Icon size={19} strokeWidth={1.8} /></span><span>{name}</span></div>
+        <div className="metric-value">{value} {unit && <span>{unit}</span>}</div>
+        <div className={`metric-caption ${Change ? difference > 0 ? "positive" : "negative" : ""}`}>{Change && <Change size={14} />}{detail}</div>
+      </article>)}</section>
+    <div className="dashboard-grid">
+      <CapacityChart requests={requests} />
+      <section className="card insights">
+        <div className="insights-head"><div className="section-label"><span className="live-dot" /> COVERAGE WATCH</div><h2>Needs attention</h2><p>Staffing signals for 22–26 June.</p></div>
+        <div className="insights-content">
+          {coverageTeam && coverageDay ? <article className="insight"><span className="tile-icon amber"><TriangleAlert size={17} /></span><div><h3>{coverageTeam} below target</h3><p>{availability(coverageTeam, coverageDay, requests)} available on {shortDate(coverageDay)} against a target of {scenarios[coverageTeam].minimum}.</p><button className="text-button" onClick={() => onSimulate(coverageTeam)}>Review coverage <ArrowRight size={14} /></button></div></article> : <p className="insight-empty">All teams meet their staffing targets this week.</p>}
+          {pendingTeam && <article className="insight"><span className="tile-icon green"><Activity size={17} /></span><div><h3>Pending leave may create a gap</h3><p>Check how pending requests affect {pendingTeam} coverage.</p><button className="text-button" onClick={() => onSimulate(pendingTeam)}>Run a scenario <ArrowRight size={14} /></button></div></article>}
+        </div>
+        <button className="button button-white insight-footer" onClick={() => navigate("simulator")}>Open workforce twin <ArrowUpRight size={15} /></button>
+      </section>
+    </div>
+    <section className="card recent"><div className="section-head"><div><h2>Recent requests</h2><p>The latest leave activity across your teams.</p></div><button className="button button-white" onClick={() => navigate("requests")}>View all requests <ArrowRight size={15} /></button></div>
+      <RequestTable requests={requests.slice(0, 3)} onOpen={onOpen} />
+    </section>
+  </>;
+}
+
+function CapacityChart({ requests }: { requests: LeaveRequest[] }) {
+  const [team, setTeam] = useState<Team | "All teams">("All teams");
+  const [period, setPeriod] = useState("This week");
+  const dates = period === "This week" ? workDates.slice(5) : workDates.slice(0, 5);
+  const total = team === "All teams" ? 48 : scenarios[team].headcount;
+  const target = team === "All teams" ? 36 : scenarios[team].minimum;
+  const data = dates.map(date => {
+    const available = team === "All teams" ? projection(date, requests) : availability(team, date, requests);
+    return { name: shortDate(date), rate: Math.round(available / total * 100), available };
+  });
+  return <section className="card chart-card">
+    <div className="section-head chart-head"><div><h2>Workforce availability</h2><p>Available headcount across the workweek.</p></div>
+      <div className="select-shell"><select aria-label="Filter workforce chart by team" value={team} onChange={event => setTeam(event.target.value as Team | "All teams")}><option>All teams</option>{teams.map(option => <option key={option}>{option}</option>)}</select><ChevronDown size={14} /></div>
+    </div>
+    <div className="chart-toolbar"><div className="chart-legend"><span><i className="legend-solid" /> Available</span><span><i className="legend-dash" /> Staffing target</span></div><div className="segmented" aria-label="Chart week">{["Last week", "This week"].map(option => <button key={option} aria-pressed={period === option} onClick={() => setPeriod(option)}>{option}</button>)}</div></div>
+    <div className="chart" role="img" aria-label={`${team} availability, ${period.toLowerCase()}: ${data.map(day => day.name + " " + day.rate + "%").join(", ")}. Staffing target ${Math.round(target / total * 100)}%.`}>
+      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 540, height: 205 }}>
+        <ComposedChart data={data} margin={{ top: 11, left: 0, right: 14, bottom: 2 }}>
+          <defs><linearGradient id="availability-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart)" stopOpacity={0.23} /><stop offset="100%" stopColor="var(--chart)" stopOpacity={0.025} /></linearGradient></defs>
+          <CartesianGrid vertical={false} stroke="var(--line)" />
+          <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={12} tick={{ fill: "var(--muted)", fontSize: 11 }} padding={{ left: 8, right: 8 }} />
+          <YAxis domain={[(min: number) => Math.min(50, Math.floor(min / 10) * 10), 100]} ticks={undefined} tickCount={6} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} tickMargin={10} width={45} tick={{ fill: "var(--muted)", fontSize: 11 }} />
+          <Tooltip cursor={{ stroke: "var(--chart)", strokeDasharray: "3 4" }} content={({ active, payload, label }) => active && payload?.length ? <div className="chart-tip"><strong>{label}</strong><div>{payload[0].payload.available} of {total} available ({payload[0].value}%)</div></div> : null} />
+          <Area type="monotone" dataKey="rate" stroke="var(--chart)" strokeWidth={2.6} fill="url(#availability-fill)" dot={{ fill: "white", stroke: "var(--chart)", strokeWidth: 2, r: 3.4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+          <ReferenceLine y={target / total * 100} stroke="var(--target)" strokeDasharray="5 5" strokeWidth={1.5} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  </section>;
+}

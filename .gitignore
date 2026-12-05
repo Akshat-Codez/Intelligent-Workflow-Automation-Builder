@@ -1,7 +1,16 @@
 node_modules/
 .next/
+<<<<<<< HEAD
 out/
 .env
 .env.local
 .env*.local
 next-env.d.ts
+=======
+*.tsbuildinfo
+playwright-report/
+test-results/
+next-env.d.ts
+attachments/
+work/
+>>>>>>> origin/leaveos/frontend
